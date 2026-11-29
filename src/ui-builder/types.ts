@@ -87,7 +87,8 @@ export interface FlowLocalizationSource {
  * waiting after a short timeout and falls back to the built-in resolver.
  * Not called for a flow with a single localization.
  *
- * @param preferredLocales - {@link CreateFlowViewParamsInput.preferredLocales}, in order
+ * @param preferredLocales - {@link CreateFlowViewParamsInput.preferredLocales}, in order,
+ *   trimmed and without empty entries
  * @param source - the localizations the flow has
  */
 export type FlowCustomLocalizationResolver = (
@@ -447,8 +448,8 @@ export interface CreateFlowViewParamsInput {
    * @remarks
    * The built-in resolver falls back to the flow's default localization when
    * nothing matches or the list is empty or omitted. A `customResolver`, if
-   * set, is asked first (also with an empty list) and may choose any of the
-   * flow's localizations. Before 4.5, omitting the locale requested `en`; pass
+   * set, is asked first (also with an empty list, when the flow has more than
+   * one localization) and may choose any of the flow's localizations. Before 4.5, omitting the locale requested `en`; pass
    * `['en']` to keep that behavior.
    *
    * @see {@link FlowEventView.locale} — the localization the view was actually
