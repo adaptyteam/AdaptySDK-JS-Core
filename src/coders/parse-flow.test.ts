@@ -286,21 +286,41 @@ describe('parseFlowLocalizationEvent', () => {
     ).toStrictEqual({ locales: ['en', 'pt', 'es'] });
   });
 
-  it('falls back to empty values for malformed fields', () => {
+  it('falls back to empty lists for malformed locale fields', () => {
     const input = JSON.stringify({
-      id: 'flow_view_did_ask_localization',
+      ...raw,
       preferred_locales: 'en',
       locales: ['en', 1, null],
+      default_locale: 42,
     });
 
-    expect(parseFlowLocalizationEvent(input)).toStrictEqual({
-      id: 'flow_view_did_ask_localization',
-      eventId: '',
-      resolverId: '',
-      preferredLocales: [],
-      source: { locales: ['en'] },
-    });
+    const event = parseFlowLocalizationEvent(input);
+
+    expect(event?.preferredLocales).toStrictEqual([]);
+    expect(event?.source).toStrictEqual({ locales: ['en'] });
   });
+
+  it.each(['event_id', 'resolver_id'])(
+    'throws when %s is missing or empty',
+    key => {
+      const { [key as keyof typeof raw]: _, ...missing } = raw;
+
+      expect(() => parseFlowLocalizationEvent(JSON.stringify(missing))).toThrow(
+        `${key} must be a non-empty string`,
+      );
+      expect(() =>
+        parseFlowLocalizationEvent(JSON.stringify({ ...raw, [key]: '' })),
+      ).toThrow(`${key} must be a non-empty string`);
+    },
+  );
+
+  it.each(['null', '[]', '"text"'])(
+    'throws a decode error for non-object JSON %s',
+    input => {
+      expect(() => parseFlowLocalizationEvent(input)).toThrow('not an object');
+      expect(() => parseFlowEvent(factory, input)).toThrow('not an object');
+    },
+  );
 
   it('returns null for other events', () => {
     const input = JSON.stringify({

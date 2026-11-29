@@ -48,13 +48,31 @@ export {
 } from '@/types/flow-events';
 
 function parseEventJson(input: string): Record<string, unknown> {
+  let parsed: unknown;
   try {
-    return JSON.parse(input);
+    parsed = JSON.parse(input);
   } catch (error) {
     throw AdaptyError.failedToDecode(
       `Failed to decode event: ${(error as Error)?.message}`,
     );
   }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw AdaptyError.failedToDecode('Failed to decode event: not an object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function requireNonEmptyString(
+  obj: Record<string, unknown>,
+  key: string,
+): string {
+  const value = obj[key];
+  if (typeof value !== 'string' || value === '') {
+    throw AdaptyError.failedToDecode(
+      `Failed to decode ${String(obj['id'])}: ${key} must be a non-empty string`,
+    );
+  }
+  return value;
 }
 
 function toStringArray(value: unknown): string[] {
@@ -66,6 +84,9 @@ function toStringArray(value: unknown): string[] {
 /**
  * Parses `flow_view_did_ask_localization`, which {@link parseFlowEvent} skips
  * because it carries no view. Returns `null` for any other event.
+ *
+ * @throws AdaptyError when `event_id` or `resolver_id` is missing: such an ask
+ * cannot be answered, and asking a resolver for it would be wasted work.
  */
 export function parseFlowLocalizationEvent(
   input: string,
@@ -78,9 +99,8 @@ export function parseFlowLocalizationEvent(
   const defaultLocale = obj['default_locale'];
   return {
     id: FLOW_ASK_LOCALIZATION_EVENT_ID,
-    eventId: typeof obj['event_id'] === 'string' ? obj['event_id'] : '',
-    resolverId:
-      typeof obj['resolver_id'] === 'string' ? obj['resolver_id'] : '',
+    eventId: requireNonEmptyString(obj, 'event_id'),
+    resolverId: requireNonEmptyString(obj, 'resolver_id'),
     preferredLocales: toStringArray(obj['preferred_locales']),
     source: {
       locales: toStringArray(obj['locales']),
