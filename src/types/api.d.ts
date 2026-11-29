@@ -27,7 +27,8 @@ export interface components {
     'AdaptyUICreateFlowView.Request': {
       method: 'adapty_ui_create_flow_view';
       flow: components['defs']['AdaptyFlow'];
-      locale?: components['defs']['AdaptyLocale'];
+      preferred_locales: components['defs']['AdaptyLocale'][];
+      localization_strategy: components['defs']['AdaptyUI.LocalizationStrategy'];
       custom_layout_id?: string;
       load_timeout?: number;
       preload_products?: boolean;
@@ -487,6 +488,16 @@ export interface components {
       [{ error: components['defs']['AdaptyError'] }, { success: true }]
     >;
 
+    'FlowViewDidAnswerLocalization.Request': {
+      method: 'flow_view_did_answer_localization';
+      event_id: string;
+      result?: string;
+    };
+
+    'FlowViewDidAnswerLocalization.Response': OneOf<
+      [{ error: components['defs']['AdaptyError'] }, { success: true }]
+    >;
+
     'ObserverPurchaseDidStart.Request': {
       method: 'observer_purchase_did_start';
       event_id: string;
@@ -532,6 +543,15 @@ export interface components {
       custom_args?: {
         [key: string]: string;
       };
+    };
+
+    'FlowViewEvent.DidAskLocalization': {
+      id: 'flow_view_did_ask_localization';
+      event_id: string;
+      resolver_id: string;
+      preferred_locales: components['defs']['AdaptyLocale'][];
+      locales: string[];
+      default_locale?: string;
     };
 
     'FlowViewEvent.DidRequestAppReview': {
@@ -938,6 +958,8 @@ export interface components {
       flow_version_id?: string;
       variations: components['defs']['AdaptyFlowPaywall'][];
       ui_schema?: {
+        locales?: string[];
+        default_locale?: string;
         layouts: {
           flow_layout_id: string;
         }[];
@@ -1225,6 +1247,11 @@ export interface components {
       | 'siri'
       | 'music'
       | (string & {});
+
+    'AdaptyUI.LocalizationStrategy': {
+      resolver: 'auto' | 'system' | 'legacy';
+      custom_id?: string;
+    };
 
     'AdaptyUI.CustomTagsValues': {
       [key: string]: string;
