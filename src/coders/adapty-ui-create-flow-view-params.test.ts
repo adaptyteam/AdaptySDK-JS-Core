@@ -88,6 +88,15 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     ).toStrictEqual({ resolver: 'system', custom_id: 'res-1' });
   });
 
+  it('should not send custom_id without a customResolver', () => {
+    expect(
+      coder.encode(
+        { localizationStrategy: { resolver: 'legacy' } },
+        { customLocalizationResolverId: 'res-1' },
+      ).localization_strategy,
+    ).toStrictEqual({ resolver: 'legacy' });
+  });
+
   it('should throw rather than drop a customResolver without an id', () => {
     expect(() =>
       coder.encode({

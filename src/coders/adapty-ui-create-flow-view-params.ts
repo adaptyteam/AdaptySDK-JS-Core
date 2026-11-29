@@ -37,8 +37,10 @@ export class AdaptyUICreateFlowViewParamsCoder {
     data: Model,
     options: CreateFlowViewParamsEncodeOptions = {},
   ): Serializable {
+    const hasCustomResolver =
+      data.localizationStrategy?.customResolver !== undefined;
     if (
-      data.localizationStrategy?.customResolver !== undefined &&
+      hasCustomResolver &&
       options.customLocalizationResolverId === undefined
     ) {
       throw AdaptyError.failedToEncode(
@@ -50,7 +52,7 @@ export class AdaptyUICreateFlowViewParamsCoder {
       preferred_locales: this.encodePreferredLocales(data),
       localization_strategy: {
         resolver: data.localizationStrategy?.resolver ?? 'auto',
-        ...(options.customLocalizationResolverId !== undefined && {
+        ...(hasCustomResolver && {
           custom_id: options.customLocalizationResolverId,
         }),
       },
