@@ -1,3 +1,4 @@
+import { AdaptyError } from '@/adapty-error';
 import type { IPlatformAdapter } from '@/adapters/interfaces';
 import type {
   CreateFlowViewParamsInput,
@@ -22,8 +23,9 @@ type Serializable = Omit<
 export interface CreateFlowViewParamsEncodeOptions {
   /**
    * Id of the custom localization resolver, as returned by
-   * `FlowLocalizationResolverRegistry.register`. Without it,
-   * `localizationStrategy.customResolver` is not asked.
+   * `FlowLocalizationResolverRegistry.register`. Required when
+   * `localizationStrategy.customResolver` is set: without it native would never
+   * ask the resolver, so `encode` throws instead of dropping it silently.
    */
   customLocalizationResolverId?: string;
 }
@@ -35,6 +37,15 @@ export class AdaptyUICreateFlowViewParamsCoder {
     data: Model,
     options: CreateFlowViewParamsEncodeOptions = {},
   ): Serializable {
+    if (
+      data.localizationStrategy?.customResolver !== undefined &&
+      options.customLocalizationResolverId === undefined
+    ) {
+      throw AdaptyError.failedToEncode(
+        'localizationStrategy.customResolver is set, but no customLocalizationResolverId was given: register the resolver first',
+      );
+    }
+
     const result: Serializable = {
       preferred_locales: this.encodePreferredLocales(data),
       localization_strategy: {

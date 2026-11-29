@@ -74,18 +74,26 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     },
   );
 
-  it('should send custom_id only when a resolver id is given', () => {
-    const input: CreateFlowViewParamsInput = {
-      localizationStrategy: { resolver: 'system', customResolver: () => 'en' },
-    };
-
-    expect(coder.encode(input).localization_strategy).toStrictEqual({
-      resolver: 'system',
-    });
+  it('should send custom_id when a resolver id is given', () => {
     expect(
-      coder.encode(input, { customLocalizationResolverId: 'res-1' })
-        .localization_strategy,
+      coder.encode(
+        {
+          localizationStrategy: {
+            resolver: 'system',
+            customResolver: () => 'en',
+          },
+        },
+        { customLocalizationResolverId: 'res-1' },
+      ).localization_strategy,
     ).toStrictEqual({ resolver: 'system', custom_id: 'res-1' });
+  });
+
+  it('should throw rather than drop a customResolver without an id', () => {
+    expect(() =>
+      coder.encode({
+        localizationStrategy: { customResolver: () => 'en' },
+      }),
+    ).toThrow('no customLocalizationResolverId');
   });
 
   it('should encode customLayoutId', () => {
