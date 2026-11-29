@@ -445,8 +445,11 @@ export interface CreateFlowViewParamsInput {
    * by {@link CreateFlowViewParamsInput.localizationStrategy}.
    *
    * @remarks
-   * When empty or omitted, the flow's default localization is used. Before 4.5,
-   * omitting the locale requested `en`; pass `['en']` to keep that behavior.
+   * The built-in resolver falls back to the flow's default localization when
+   * nothing matches or the list is empty or omitted. A `customResolver`, if
+   * set, is asked first (also with an empty list) and may choose any of the
+   * flow's localizations. Before 4.5, omitting the locale requested `en`; pass
+   * `['en']` to keep that behavior.
    *
    * @see {@link FlowEventView.locale} — the localization the view was actually
    * built with.
