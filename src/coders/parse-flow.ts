@@ -10,7 +10,9 @@ import type {
   WebPresentation,
 } from '@/types';
 import {
+  FLOW_ASK_LOCALIZATION_EVENT_ID,
   FlowEventId,
+  type FlowDidAskLocalizationEvent,
   type FlowEventView,
   type ParsedFlowEvent,
   type FlowUserAction,
@@ -41,7 +43,51 @@ export {
   type FlowObserverDidInitiatePurchaseEvent,
   type FlowObserverDidInitiateRestoreEvent,
   type ParsedFlowEvent,
+  FLOW_ASK_LOCALIZATION_EVENT_ID,
+  type FlowDidAskLocalizationEvent,
 } from '@/types/flow-events';
+
+function parseEventJson(input: string): Record<string, unknown> {
+  try {
+    return JSON.parse(input);
+  } catch (error) {
+    throw AdaptyError.failedToDecode(
+      `Failed to decode event: ${(error as Error)?.message}`,
+    );
+  }
+}
+
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+/**
+ * Parses `flow_view_did_ask_localization`, which {@link parseFlowEvent} skips
+ * because it carries no view. Returns `null` for any other event.
+ */
+export function parseFlowLocalizationEvent(
+  input: string,
+): FlowDidAskLocalizationEvent | null {
+  const obj = parseEventJson(input);
+  if (obj['id'] !== FLOW_ASK_LOCALIZATION_EVENT_ID) {
+    return null;
+  }
+
+  const defaultLocale = obj['default_locale'];
+  return {
+    id: FLOW_ASK_LOCALIZATION_EVENT_ID,
+    eventId: typeof obj['event_id'] === 'string' ? obj['event_id'] : '',
+    resolverId:
+      typeof obj['resolver_id'] === 'string' ? obj['resolver_id'] : '',
+    preferredLocales: toStringArray(obj['preferred_locales']),
+    source: {
+      locales: toStringArray(obj['locales']),
+      ...(typeof defaultLocale === 'string' && { defaultLocale }),
+    },
+  };
+}
 
 // Parser
 export function parseFlowEvent(
@@ -49,17 +95,14 @@ export function parseFlowEvent(
   input: string,
   ctx?: LogContext,
 ): ParsedFlowEvent | null {
-  let obj: Record<string, unknown>;
-  try {
-    obj = JSON.parse(input);
-  } catch (error) {
-    throw AdaptyError.failedToDecode(
-      `Failed to decode event: ${(error as Error)?.message}`,
-    );
-  }
+  const obj = parseEventJson(input);
 
   const eventId = obj['id'] as string | undefined;
-  if (!eventId?.startsWith('flow_view_')) {
+  // The localization ask has no view: see parseFlowLocalizationEvent.
+  if (
+    !eventId?.startsWith('flow_view_') ||
+    eventId === FLOW_ASK_LOCALIZATION_EVENT_ID
+  ) {
     return null;
   }
 

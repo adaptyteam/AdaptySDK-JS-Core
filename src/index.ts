@@ -58,7 +58,11 @@ export {
   parseCommonEvent,
   type AdaptyType,
 } from './coders/parse';
-export { parseFlowEvent } from './coders/parse-flow';
+export {
+  parseFlowEvent,
+  parseFlowLocalizationEvent,
+} from './coders/parse-flow';
+export { FlowLocalizationResolverRegistry } from '@/ui-builder/flow-localization-resolver-registry';
 export { parseOnboardingEvent } from './coders/parse-onboarding';
 
 export { generateId } from './utils/generate-id';

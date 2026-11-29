@@ -1,6 +1,10 @@
 import { AdaptyError } from '@/adapty-error';
-// Imported for JSDoc {@link} references only.
-import type { CreateFlowViewParamsInput } from '@/ui-builder/types';
+// CreateFlowViewParamsInput is imported for JSDoc {@link} references only.
+import type {
+  CreateFlowViewParamsInput,
+  FlowLocalizationSource,
+} from '@/ui-builder/types';
+import type { Event } from './schema';
 import type {
   AdaptyPaywallProduct,
   AdaptyProfile,
@@ -203,6 +207,34 @@ export interface FlowObserverDidInitiateRestoreEvent extends BaseFlowEvent {
   id: typeof FlowEventId.ObserverDidInitiateRestore;
   /** Correlation id — sent back to native in the reply. SDK-internal. */
   eventId: string;
+}
+
+/**
+ * Wire id of the event a flow view sends to ask a custom localization resolver.
+ *
+ * @remarks
+ * Not a {@link FlowEventId}: it is sent while the flow view is being created,
+ * before the view exists, so it carries no view and is not routed to the view's
+ * handlers. Parse it with `parseFlowLocalizationEvent` and answer it with
+ * `flow_view_did_answer_localization`.
+ */
+export const FLOW_ASK_LOCALIZATION_EVENT_ID: Event['FlowViewEvent.DidAskLocalization']['id'] =
+  'flow_view_did_ask_localization';
+
+/**
+ * A flow view asks the custom localization resolver `resolverId` to choose
+ * a localization.
+ */
+export interface FlowDidAskLocalizationEvent {
+  id: typeof FLOW_ASK_LOCALIZATION_EVENT_ID;
+  /** Correlation id — sent back to native in the answer. SDK-internal. */
+  eventId: string;
+  /** Id of the custom resolver, as registered in `FlowLocalizationResolverRegistry`. */
+  resolverId: string;
+  /** The preferred locales of the create request, in order of preference. */
+  preferredLocales: string[];
+  /** The localizations the flow has. */
+  source: FlowLocalizationSource;
 }
 
 export type ParsedFlowEvent =
