@@ -83,6 +83,19 @@ describe('FlowLocalizationResolverRegistry', () => {
     expect(event.source.locales).toStrictEqual(['en', 'pt']);
   });
 
+  it('registers under a caller-chosen id', async () => {
+    expect(registry.register(() => 'pt', 'fixed')).toBe('fixed');
+
+    await expect(registry.resolve(askEvent('fixed'))).resolves.toBe('pt');
+  });
+
+  it('rebinding an id replaces the resolver', async () => {
+    registry.register(() => 'en', 'fixed');
+    registry.register(() => 'pt', 'fixed');
+
+    await expect(registry.resolve(askEvent('fixed'))).resolves.toBe('pt');
+  });
+
   it('gives distinct ids', () => {
     const ids = Array.from({ length: 50 }, () => registry.register(() => 'en'));
 

@@ -20,14 +20,17 @@ export class FlowLocalizationResolverRegistry {
     FlowCustomLocalizationResolver
   >();
 
-  /** Registers `resolver` and returns its id for `localization_strategy.custom_id`. */
-  register(resolver: FlowCustomLocalizationResolver): string {
-    let id = generateId();
-    while (this.resolvers.has(id)) {
-      id = generateId();
+  /**
+   * Registers `resolver` and returns its id for `localization_strategy.custom_id`.
+   * Pass `id` to keep it stable across re-registrations (rebinding replaces the resolver).
+   */
+  register(resolver: FlowCustomLocalizationResolver, id?: string): string {
+    let resolvedId = id ?? generateId();
+    while (id === undefined && this.resolvers.has(resolvedId)) {
+      resolvedId = generateId();
     }
-    this.resolvers.set(id, resolver);
-    return id;
+    this.resolvers.set(resolvedId, resolver);
+    return resolvedId;
   }
 
   unregister(id: string): void {
