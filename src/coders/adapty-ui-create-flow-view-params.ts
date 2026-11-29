@@ -4,7 +4,7 @@ import type {
   AdaptyCustomAsset,
 } from '@/ui-builder/types';
 import type { FileLocation } from '@/types/inputs';
-import type { Def } from '@/types/schema';
+import type { Def, Req } from '@/types/schema';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import {
   colorToHex,
@@ -14,27 +14,36 @@ import {
 } from './utils';
 
 type Model = CreateFlowViewParamsInput;
-type Serializable = {
-  locale?: Def['AdaptyLocale'];
-  custom_layout_id?: string;
-  preload_products?: boolean;
-  load_timeout?: number;
-  custom_tags?: Def['AdaptyUI.CustomTagsValues'];
-  custom_timers?: Def['AdaptyUI.CustomTimersValues'];
-  custom_assets?: Def['AdaptyUI.CustomAssets'];
-  product_purchase_parameters?: Def['AdaptyUI.ProductPurchaseParameters'];
-  enable_safe_area_paddings?: boolean;
-};
+type Serializable = Omit<
+  Req['AdaptyUICreateFlowView.Request'],
+  'method' | 'flow'
+>;
+
+export interface CreateFlowViewParamsEncodeOptions {
+  /**
+   * Id of the custom localization resolver, as returned by
+   * `FlowLocalizationResolverRegistry.register`. Without it,
+   * `localizationStrategy.customResolver` is not asked.
+   */
+  customLocalizationResolverId?: string;
+}
 
 export class AdaptyUICreateFlowViewParamsCoder {
   constructor(private readonly platform: IPlatformAdapter) {}
 
-  encode(data: Model): Serializable {
-    const result: Serializable = {};
-
-    if (data.locale !== undefined) {
-      result.locale = data.locale;
-    }
+  encode(
+    data: Model,
+    options: CreateFlowViewParamsEncodeOptions = {},
+  ): Serializable {
+    const result: Serializable = {
+      preferred_locales: this.encodePreferredLocales(data),
+      localization_strategy: {
+        resolver: data.localizationStrategy?.resolver ?? 'auto',
+        ...(options.customLocalizationResolverId !== undefined && {
+          custom_id: options.customLocalizationResolverId,
+        }),
+      },
+    };
 
     if (data.customLayoutId !== undefined) {
       result.custom_layout_id = data.customLayoutId;
@@ -71,6 +80,13 @@ export class AdaptyUICreateFlowViewParamsCoder {
     }
 
     return result;
+  }
+
+  private encodePreferredLocales(data: Model): Def['AdaptyLocale'][] {
+    if (data.preferredLocales !== undefined) {
+      return [...data.preferredLocales];
+    }
+    return data.locale !== undefined ? [data.locale] : [];
   }
 
   private encodeCustomTimers(

@@ -8,6 +8,12 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     new AdaptyUICreateFlowViewParamsCoder({ OS } as IPlatformAdapter);
   let coder: AdaptyUICreateFlowViewParamsCoder;
 
+  // Always sent: the request requires them.
+  const localizationDefaults = {
+    preferred_locales: [],
+    localization_strategy: { resolver: 'auto' },
+  };
+
   beforeEach(() => {
     coder = createCoder();
   });
@@ -21,21 +27,65 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       preload_products: true,
       load_timeout: 10,
     });
   });
 
-  it('should encode locale', () => {
+  it('should encode preferredLocales in order', () => {
+    expect(coder.encode({ preferredLocales: ['pt-BR', 'en'] })).toStrictEqual({
+      ...localizationDefaults,
+      preferred_locales: ['pt-BR', 'en'],
+    });
+  });
+
+  it('should send deprecated locale as a single preferred locale', () => {
+    expect(coder.encode({ locale: 'es' })).toStrictEqual({
+      ...localizationDefaults,
+      preferred_locales: ['es'],
+    });
+  });
+
+  it('should prefer preferredLocales over deprecated locale', () => {
+    expect(
+      coder.encode({ locale: 'es', preferredLocales: ['fr'] })
+        .preferred_locales,
+    ).toStrictEqual(['fr']);
+    expect(
+      coder.encode({ locale: 'es', preferredLocales: [] }).preferred_locales,
+    ).toStrictEqual([]);
+  });
+
+  it('should not send the input array itself', () => {
+    const preferredLocales = ['en'];
+    const result = coder.encode({ preferredLocales });
+
+    expect(result.preferred_locales).not.toBe(preferredLocales);
+  });
+
+  it.each(['auto', 'system', 'legacy'] as const)(
+    'should encode the %s resolver',
+    resolver => {
+      expect(
+        coder.encode({ localizationStrategy: { resolver } })
+          .localization_strategy,
+      ).toStrictEqual({ resolver });
+    },
+  );
+
+  it('should send custom_id only when a resolver id is given', () => {
     const input: CreateFlowViewParamsInput = {
-      locale: 'es',
+      localizationStrategy: { resolver: 'system', customResolver: () => 'en' },
     };
 
-    const result = coder.encode(input);
-
-    expect(result).toEqual({
-      locale: 'es',
+    expect(coder.encode(input).localization_strategy).toStrictEqual({
+      resolver: 'system',
     });
+    expect(
+      coder.encode(input, { customLocalizationResolverId: 'res-1' })
+        .localization_strategy,
+    ).toStrictEqual({ resolver: 'system', custom_id: 'res-1' });
   });
 
   it('should encode customLayoutId', () => {
@@ -46,12 +96,13 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_layout_id: 'tablet_layout',
     });
   });
 
   it('should omit custom_layout_id when customLayoutId is undefined', () => {
-    expect(coder.encode({ locale: 'en' })).not.toHaveProperty(
+    expect(coder.encode({ preferredLocales: ['en'] })).not.toHaveProperty(
       'custom_layout_id',
     );
   });
@@ -67,6 +118,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_tags: {
         USERNAME: 'John',
         CITY: 'New York',
@@ -85,6 +137,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_timers: {
         TIMER1: '2024-01-01T12:00:00.000Z',
       },
@@ -290,9 +343,11 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode android.enableSafeArea to enable_safe_area_paddings', () => {
     expect(coder.encode({ android: { enableSafeArea: true } })).toEqual({
+      ...localizationDefaults,
       enable_safe_area_paddings: true,
     });
     expect(coder.encode({ android: { enableSafeArea: false } })).toEqual({
+      ...localizationDefaults,
       enable_safe_area_paddings: false,
     });
   });
@@ -313,6 +368,6 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
     const result = coder.encode(input);
 
-    expect(result).toEqual({});
+    expect(result).toStrictEqual(localizationDefaults);
   });
 });

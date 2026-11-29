@@ -89,10 +89,11 @@ export interface FlowEventView {
    * The localization the view was actually built with.
    *
    * @remarks
-   * May differ from the requested localization if it is not available in the flow.
+   * Chosen from the requested locales by the localization strategy, so it may
+   * differ from all of them.
    *
-   * @see {@link CreateFlowViewParamsInput.locale} — the localization requested
-   * when the view was created.
+   * @see {@link CreateFlowViewParamsInput.preferredLocales} — the locales
+   * requested when the view was created.
    */
   locale?: string;
 }

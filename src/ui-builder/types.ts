@@ -440,14 +440,30 @@ export type OnboardingStateUpdatedAction =
  */
 export interface CreateFlowViewParamsInput {
   /**
-   * The identifier of the localization to render the flow with, e.g. `en`, `es`, `fr`.
+   * Locale identifiers in order of preference, e.g. `['pt-BR', 'en']`; usually
+   * the device's preferred languages. The flow localization is chosen from them
+   * by {@link CreateFlowViewParamsInput.localizationStrategy}.
    *
    * @remarks
-   * When undefined, `en` is requested rather than the flow's default localization.
-   * If the requested localization does not exist, the flow's default localization is used.
+   * When empty or omitted, the flow's default localization is used.
    *
    * @see {@link FlowEventView.locale} — the localization the view was actually
    * built with.
+   */
+  preferredLocales?: string[];
+  /**
+   * How the flow localization is chosen from
+   * {@link CreateFlowViewParamsInput.preferredLocales}.
+   *
+   * @default { resolver: 'auto' }
+   */
+  localizationStrategy?: FlowLocalizationStrategy;
+  /**
+   * The identifier of the localization to render the flow with, e.g. `en`, `es`, `fr`.
+   *
+   * @deprecated Use {@link CreateFlowViewParamsInput.preferredLocales}.
+   * `locale: 'es'` is sent as `preferredLocales: ['es']`, and is ignored when
+   * `preferredLocales` is set.
    */
   locale?: string;
   /**
