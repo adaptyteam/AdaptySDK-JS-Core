@@ -60,6 +60,18 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     ).toStrictEqual([]);
   });
 
+  // Untyped JS callers: before 4.5 a null locale was sent and treated as absent.
+  it.each([
+    [{ locale: null }, []],
+    [{ preferredLocales: null }, []],
+    [{ preferredLocales: null, locale: 'es' }, ['es']],
+  ])('should treat null in %j as absent', (input, expected) => {
+    expect(
+      coder.encode(input as unknown as CreateFlowViewParamsInput)
+        .preferred_locales,
+    ).toStrictEqual(expected);
+  });
+
   it('should not send the input array itself', () => {
     const preferredLocales = ['en'];
     const result = coder.encode({ preferredLocales });

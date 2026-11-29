@@ -97,10 +97,11 @@ export class AdaptyUICreateFlowViewParamsCoder {
   }
 
   private encodePreferredLocales(data: Model): Def['AdaptyLocale'][] {
-    if (data.preferredLocales !== undefined) {
+    // `!= null`: untyped JS may pass null, which means absent
+    if (data.preferredLocales != null) {
       return [...data.preferredLocales];
     }
-    return data.locale !== undefined ? [data.locale] : [];
+    return data.locale != null ? [data.locale] : [];
   }
 
   private encodeCustomTimers(
