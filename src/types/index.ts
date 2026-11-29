@@ -159,6 +159,10 @@ export interface AdaptyFlowUiSchemaGrid {
  * @internal
  */
 export interface AdaptyFlowUiSchema {
+  /** Identifiers of the flow's localizations, spelled as in the flow. */
+  readonly locales?: string[];
+  /** Identifier of the flow's default localization. */
+  readonly defaultLocale?: string;
   readonly layouts: AdaptyFlowUiSchemaLayout[];
   readonly grids: AdaptyFlowUiSchemaGrid[];
 }
