@@ -1,6 +1,9 @@
 import type { IPlatformAdapter, PlatformOS } from '@/adapters/interfaces';
 import { AdaptyUICreateFlowViewParamsCoder } from './adapty-ui-create-flow-view-params';
-import type { CreateFlowViewParamsInput } from '@/ui-builder/types';
+import type {
+  CreateFlowViewParamsInput,
+  FlowCustomLocalizationResolver,
+} from '@/ui-builder/types';
 import type { AdaptyProductIdentifier } from '@/types';
 
 describe('AdaptyUICreateFlowViewParamsCoder', () => {
@@ -103,6 +106,16 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
         localizationStrategy: { customResolver: () => 'en' },
       }),
     ).toThrow('no customLocalizationResolverId');
+  });
+
+  it('should treat a non-function customResolver as absent', () => {
+    expect(
+      coder.encode({
+        localizationStrategy: {
+          customResolver: null as unknown as FlowCustomLocalizationResolver,
+        },
+      }).localization_strategy,
+    ).toStrictEqual({ resolver: 'auto' });
   });
 
   it('should encode customLayoutId', () => {

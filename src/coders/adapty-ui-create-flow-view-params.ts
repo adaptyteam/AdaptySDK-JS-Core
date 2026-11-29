@@ -37,8 +37,9 @@ export class AdaptyUICreateFlowViewParamsCoder {
     data: Model,
     options: CreateFlowViewParamsEncodeOptions = {},
   ): Serializable {
+    // Only a function is a resolver: untyped JS may pass `null`.
     const hasCustomResolver =
-      data.localizationStrategy?.customResolver !== undefined;
+      typeof data.localizationStrategy?.customResolver === 'function';
     if (
       hasCustomResolver &&
       options.customLocalizationResolverId === undefined
