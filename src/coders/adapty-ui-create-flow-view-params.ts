@@ -1,10 +1,11 @@
+import { AdaptyError } from '@/adapty-error';
 import type { IPlatformAdapter } from '@/adapters/interfaces';
 import type {
   CreateFlowViewParamsInput,
   AdaptyCustomAsset,
 } from '@/ui-builder/types';
 import type { FileLocation } from '@/types/inputs';
-import type { Def } from '@/types/schema';
+import type { Def, Req } from '@/types/schema';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import {
   colorToHex,
@@ -14,27 +15,49 @@ import {
 } from './utils';
 
 type Model = CreateFlowViewParamsInput;
-type Serializable = {
-  locale?: Def['AdaptyLocale'];
-  custom_layout_id?: string;
-  preload_products?: boolean;
-  load_timeout?: number;
-  custom_tags?: Def['AdaptyUI.CustomTagsValues'];
-  custom_timers?: Def['AdaptyUI.CustomTimersValues'];
-  custom_assets?: Def['AdaptyUI.CustomAssets'];
-  product_purchase_parameters?: Def['AdaptyUI.ProductPurchaseParameters'];
-  enable_safe_area_paddings?: boolean;
-};
+type Serializable = Omit<
+  Req['AdaptyUICreateFlowView.Request'],
+  'method' | 'flow'
+>;
+
+export interface CreateFlowViewParamsEncodeOptions {
+  /**
+   * Id of the custom localization resolver, as returned by
+   * `FlowLocalizationResolverRegistry.register`. Required when
+   * `localizationStrategy.customResolver` is set: without it native would never
+   * ask the resolver, so `encode` throws instead of dropping it silently.
+   */
+  customLocalizationResolverId?: string;
+}
 
 export class AdaptyUICreateFlowViewParamsCoder {
   constructor(private readonly platform: IPlatformAdapter) {}
 
-  encode(data: Model): Serializable {
-    const result: Serializable = {};
-
-    if (data.locale !== undefined) {
-      result.locale = data.locale;
+  encode(
+    data: Model,
+    options: CreateFlowViewParamsEncodeOptions = {},
+  ): Serializable {
+    // Only a function is a resolver: untyped JS may pass `null`.
+    const hasCustomResolver =
+      typeof data.localizationStrategy?.customResolver === 'function';
+    if (
+      hasCustomResolver &&
+      options.customLocalizationResolverId === undefined
+    ) {
+      throw AdaptyError.failedToEncode(
+        'localizationStrategy.customResolver is set, but no customLocalizationResolverId was given: register the resolver first',
+      );
     }
+
+    const result: Serializable = {
+      preferred_locales: this.encodePreferredLocales(data),
+      localization_strategy: {
+        resolver: data.localizationStrategy?.resolver ?? 'auto',
+        ...(hasCustomResolver && {
+          custom_id: options.customLocalizationResolverId,
+        }),
+      },
+    };
 
     if (data.customLayoutId !== undefined) {
       result.custom_layout_id = data.customLayoutId;
@@ -71,6 +94,14 @@ export class AdaptyUICreateFlowViewParamsCoder {
     }
 
     return result;
+  }
+
+  private encodePreferredLocales(data: Model): Def['AdaptyLocale'][] {
+    // `!= null`: untyped JS may pass null, which means absent
+    if (data.preferredLocales != null) {
+      return [...data.preferredLocales];
+    }
+    return data.locale != null ? [data.locale] : [];
   }
 
   private encodeCustomTimers(

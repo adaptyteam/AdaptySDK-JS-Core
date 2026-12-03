@@ -60,6 +60,10 @@ function encodeGrid(model: AdaptyFlowUiSchemaGrid): SerializableGrid {
 export class AdaptyFlowUiSchemaCoder implements Converter<Model, Serializable> {
   decode(json: Serializable): Model {
     return {
+      ...(json.locales !== undefined && { locales: json.locales }),
+      ...(json.default_locale !== undefined && {
+        defaultLocale: json.default_locale,
+      }),
       layouts: json.layouts.map(decodeLayout),
       grids: json.grids.map(decodeGrid),
     };
@@ -67,6 +71,10 @@ export class AdaptyFlowUiSchemaCoder implements Converter<Model, Serializable> {
 
   encode(model: Model): Serializable {
     return {
+      ...(model.locales !== undefined && { locales: model.locales }),
+      ...(model.defaultLocale !== undefined && {
+        default_locale: model.defaultLocale,
+      }),
       layouts: model.layouts.map(encodeLayout),
       grids: model.grids.map(encodeGrid),
     };

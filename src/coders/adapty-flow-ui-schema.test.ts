@@ -6,6 +6,8 @@ type Serializable = NonNullable<Def['AdaptyFlow']['ui_schema']>;
 
 const mocks: Serializable[] = [
   {
+    locales: ['en', 'es', 'pt-BR'],
+    default_locale: 'en',
     layouts: [{ flow_layout_id: 'layout1' }, { flow_layout_id: 'layout2' }],
     grids: [
       {
@@ -46,6 +48,8 @@ describe('AdaptyFlowUiSchemaCoder', () => {
     const decoded = coder.decode(mocks[0]!);
 
     expect(decoded).toStrictEqual<AdaptyFlowUiSchema>({
+      locales: ['en', 'es', 'pt-BR'],
+      defaultLocale: 'en',
       layouts: [{ flowLayoutId: 'layout1' }, { flowLayoutId: 'layout2' }],
       grids: [
         {
@@ -71,6 +75,13 @@ describe('AdaptyFlowUiSchemaCoder', () => {
     const decoded = coder.decode(mocks[2]!);
 
     expect(decoded.grids[0]).toStrictEqual({ cells: [] });
+  });
+
+  it('should not invent absent localization fields', () => {
+    const decoded = coder.decode(mocks[2]!);
+
+    expect(decoded).not.toHaveProperty('locales');
+    expect(decoded).not.toHaveProperty('defaultLocale');
   });
 
   it.each(mocks)('should decode/encode round-trip', mock => {

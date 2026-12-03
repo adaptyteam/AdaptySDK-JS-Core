@@ -1,12 +1,21 @@
 import type { IPlatformAdapter, PlatformOS } from '@/adapters/interfaces';
 import { AdaptyUICreateFlowViewParamsCoder } from './adapty-ui-create-flow-view-params';
-import type { CreateFlowViewParamsInput } from '@/ui-builder/types';
+import type {
+  CreateFlowViewParamsInput,
+  FlowCustomLocalizationResolver,
+} from '@/ui-builder/types';
 import type { AdaptyProductIdentifier } from '@/types';
 
 describe('AdaptyUICreateFlowViewParamsCoder', () => {
   const createCoder = (OS: PlatformOS = 'ios') =>
     new AdaptyUICreateFlowViewParamsCoder({ OS } as IPlatformAdapter);
   let coder: AdaptyUICreateFlowViewParamsCoder;
+
+  // Always sent: the request requires them.
+  const localizationDefaults = {
+    preferred_locales: [],
+    localization_strategy: { resolver: 'auto' },
+  };
 
   beforeEach(() => {
     coder = createCoder();
@@ -21,21 +30,104 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       preload_products: true,
       load_timeout: 10,
     });
   });
 
-  it('should encode locale', () => {
-    const input: CreateFlowViewParamsInput = {
-      locale: 'es',
-    };
-
-    const result = coder.encode(input);
-
-    expect(result).toEqual({
-      locale: 'es',
+  it('should encode preferredLocales in order', () => {
+    expect(coder.encode({ preferredLocales: ['pt-BR', 'en'] })).toStrictEqual({
+      ...localizationDefaults,
+      preferred_locales: ['pt-BR', 'en'],
     });
+  });
+
+  it('should send deprecated locale as a single preferred locale', () => {
+    expect(coder.encode({ locale: 'es' })).toStrictEqual({
+      ...localizationDefaults,
+      preferred_locales: ['es'],
+    });
+  });
+
+  it('should prefer preferredLocales over deprecated locale', () => {
+    expect(
+      coder.encode({ locale: 'es', preferredLocales: ['fr'] })
+        .preferred_locales,
+    ).toStrictEqual(['fr']);
+    expect(
+      coder.encode({ locale: 'es', preferredLocales: [] }).preferred_locales,
+    ).toStrictEqual([]);
+  });
+
+  // Untyped JS callers: before 4.5 a null locale was sent and treated as absent.
+  it.each([
+    [{ locale: null }, []],
+    [{ preferredLocales: null }, []],
+    [{ preferredLocales: null, locale: 'es' }, ['es']],
+  ])('should treat null in %j as absent', (input, expected) => {
+    expect(
+      coder.encode(input as unknown as CreateFlowViewParamsInput)
+        .preferred_locales,
+    ).toStrictEqual(expected);
+  });
+
+  it('should not send the input array itself', () => {
+    const preferredLocales = ['en'];
+    const result = coder.encode({ preferredLocales });
+
+    expect(result.preferred_locales).not.toBe(preferredLocales);
+  });
+
+  it.each(['auto', 'system', 'legacy'] as const)(
+    'should encode the %s resolver',
+    resolver => {
+      expect(
+        coder.encode({ localizationStrategy: { resolver } })
+          .localization_strategy,
+      ).toStrictEqual({ resolver });
+    },
+  );
+
+  it('should send custom_id when a resolver id is given', () => {
+    expect(
+      coder.encode(
+        {
+          localizationStrategy: {
+            resolver: 'system',
+            customResolver: () => 'en',
+          },
+        },
+        { customLocalizationResolverId: 'res-1' },
+      ).localization_strategy,
+    ).toStrictEqual({ resolver: 'system', custom_id: 'res-1' });
+  });
+
+  it('should not send custom_id without a customResolver', () => {
+    expect(
+      coder.encode(
+        { localizationStrategy: { resolver: 'legacy' } },
+        { customLocalizationResolverId: 'res-1' },
+      ).localization_strategy,
+    ).toStrictEqual({ resolver: 'legacy' });
+  });
+
+  it('should throw rather than drop a customResolver without an id', () => {
+    expect(() =>
+      coder.encode({
+        localizationStrategy: { customResolver: () => 'en' },
+      }),
+    ).toThrow('no customLocalizationResolverId');
+  });
+
+  it('should treat a non-function customResolver as absent', () => {
+    expect(
+      coder.encode({
+        localizationStrategy: {
+          customResolver: null as unknown as FlowCustomLocalizationResolver,
+        },
+      }).localization_strategy,
+    ).toStrictEqual({ resolver: 'auto' });
   });
 
   it('should encode customLayoutId', () => {
@@ -46,12 +138,13 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_layout_id: 'tablet_layout',
     });
   });
 
   it('should omit custom_layout_id when customLayoutId is undefined', () => {
-    expect(coder.encode({ locale: 'en' })).not.toHaveProperty(
+    expect(coder.encode({ preferredLocales: ['en'] })).not.toHaveProperty(
       'custom_layout_id',
     );
   });
@@ -67,6 +160,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_tags: {
         USERNAME: 'John',
         CITY: 'New York',
@@ -85,6 +179,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     const result = coder.encode(input);
 
     expect(result).toEqual({
+      ...localizationDefaults,
       custom_timers: {
         TIMER1: '2024-01-01T12:00:00.000Z',
       },
@@ -290,9 +385,11 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode android.enableSafeArea to enable_safe_area_paddings', () => {
     expect(coder.encode({ android: { enableSafeArea: true } })).toEqual({
+      ...localizationDefaults,
       enable_safe_area_paddings: true,
     });
     expect(coder.encode({ android: { enableSafeArea: false } })).toEqual({
+      ...localizationDefaults,
       enable_safe_area_paddings: false,
     });
   });
@@ -313,6 +410,6 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
     const result = coder.encode(input);
 
-    expect(result).toEqual({});
+    expect(result).toStrictEqual(localizationDefaults);
   });
 });

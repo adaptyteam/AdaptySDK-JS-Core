@@ -1,5 +1,8 @@
 import { CoderFactory } from '@/coders/factory';
-import { parseFlowEvent } from '@/coders/parse-flow';
+import {
+  parseFlowEvent,
+  parseFlowLocalizationEvent,
+} from '@/coders/parse-flow';
 import type {
   IPlatformAdapter,
   ISdkMetadataAdapter,
@@ -252,5 +255,83 @@ describe('parseFlowEvent — view locale', () => {
     });
 
     expect(parseFlowEvent(factory, input)?.view.locale).toBeUndefined();
+  });
+});
+
+describe('parseFlowLocalizationEvent', () => {
+  const raw = {
+    id: 'flow_view_did_ask_localization',
+    event_id: 'evt-1',
+    resolver_id: 'res-1',
+    preferred_locales: ['pt-BR', 'en'],
+    locales: ['en', 'pt', 'es'],
+    default_locale: 'en',
+  };
+
+  it('parses flow_view_did_ask_localization', () => {
+    expect(parseFlowLocalizationEvent(JSON.stringify(raw))).toStrictEqual({
+      id: 'flow_view_did_ask_localization',
+      eventId: 'evt-1',
+      resolverId: 'res-1',
+      preferredLocales: ['pt-BR', 'en'],
+      source: { locales: ['en', 'pt', 'es'], defaultLocale: 'en' },
+    });
+  });
+
+  it('omits defaultLocale when the flow has none', () => {
+    const { default_locale: _, ...withoutDefault } = raw;
+
+    expect(
+      parseFlowLocalizationEvent(JSON.stringify(withoutDefault))?.source,
+    ).toStrictEqual({ locales: ['en', 'pt', 'es'] });
+  });
+
+  it('falls back to empty lists for malformed locale fields', () => {
+    const input = JSON.stringify({
+      ...raw,
+      preferred_locales: 'en',
+      locales: ['en', 1, null],
+      default_locale: 42,
+    });
+
+    const event = parseFlowLocalizationEvent(input);
+
+    expect(event?.preferredLocales).toStrictEqual([]);
+    expect(event?.source).toStrictEqual({ locales: ['en'] });
+  });
+
+  it.each(['event_id', 'resolver_id'])(
+    'throws when %s is missing or empty',
+    key => {
+      const { [key as keyof typeof raw]: _, ...missing } = raw;
+
+      expect(() => parseFlowLocalizationEvent(JSON.stringify(missing))).toThrow(
+        `${key} must be a non-empty string`,
+      );
+      expect(() =>
+        parseFlowLocalizationEvent(JSON.stringify({ ...raw, [key]: '' })),
+      ).toThrow(`${key} must be a non-empty string`);
+    },
+  );
+
+  it.each(['null', '[]', '"text"'])(
+    'throws a decode error for non-object JSON %s',
+    input => {
+      expect(() => parseFlowLocalizationEvent(input)).toThrow('not an object');
+      expect(() => parseFlowEvent(factory, input)).toThrow('not an object');
+    },
+  );
+
+  it('returns null for other events', () => {
+    const input = JSON.stringify({
+      id: 'flow_view_did_appear',
+      view: rawView,
+    });
+
+    expect(parseFlowLocalizationEvent(input)).toBeNull();
+  });
+
+  it('is skipped by parseFlowEvent, since it carries no view', () => {
+    expect(parseFlowEvent(factory, JSON.stringify(raw))).toBeNull();
   });
 });

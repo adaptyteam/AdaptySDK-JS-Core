@@ -8,6 +8,7 @@ import {
 } from '@/types';
 import { FileLocation, MakePurchaseParamsInput } from '@/types/inputs';
 import type { AdaptyPermission, FlowEventView } from '@/types/flow-events';
+import type { Def } from '@/types/schema';
 
 /**
  * @internal
@@ -43,6 +44,73 @@ export interface FlowPermissionResponse {
   status: FlowPermissionStatus;
   /** Optional human-readable detail (e.g. the OS status string). */
   detail?: string;
+}
+
+/**
+ * A built-in way of choosing a flow localization from the preferred locales.
+ *
+ * - `'auto'` — `'legacy'` for flows made in the legacy Paywall Builder,
+ *   `'system'` for all other flows.
+ * - `'system'` — the preferred locales are tried in order, and each one takes
+ *   the closest localization the flow has: case and `_` or `-` do not matter,
+ *   and region, script and language synonyms are taken into account (e.g.
+ *   `pt-BR` takes `pt`, `zh-TW` takes `zh-Hant`). Without a match, the flow's
+ *   default localization is used.
+ * - `'legacy'` — the algorithm of Adapty SDKs before 4.0: only the first
+ *   preferred locale is used, and subtags are removed from the right until it
+ *   equals a localization of the flow. Without a match, the flow's default
+ *   localization is used.
+ */
+export type FlowLocalizationResolver =
+  Def['AdaptyUI.LocalizationStrategy']['resolver'];
+
+/**
+ * The localizations a flow offers, passed to a {@link FlowCustomLocalizationResolver}.
+ */
+export interface FlowLocalizationSource {
+  /** Identifiers of the flow's localizations, spelled as in the flow. Their order is not meaningful. */
+  locales: string[];
+  /** Identifier of the flow's default localization, if the flow has one. */
+  defaultLocale?: string;
+}
+
+/**
+ * Chooses a flow localization when the built-in resolvers do not fit.
+ *
+ * Return one of `source.locales` or `source.defaultLocale`, spelled exactly the
+ * same, case included. `null`, `undefined` or any other identifier leaves the
+ * choice to {@link FlowLocalizationStrategy.resolver}.
+ *
+ * @remarks
+ * Called while the flow view is being created, which waits for the answer:
+ * return as fast as possible and avoid network requests. The native side stops
+ * waiting after a short timeout and falls back to the built-in resolver.
+ * Not called for a flow with a single localization.
+ *
+ * @param preferredLocales - {@link CreateFlowViewParamsInput.preferredLocales}, in order,
+ *   trimmed and without empty entries
+ * @param source - the localizations the flow has
+ */
+export type FlowCustomLocalizationResolver = (
+  preferredLocales: string[],
+  source: FlowLocalizationSource,
+) => string | null | undefined | Promise<string | null | undefined>;
+
+/**
+ * How a flow localization is chosen from {@link CreateFlowViewParamsInput.preferredLocales}.
+ */
+export interface FlowLocalizationStrategy {
+  /**
+   * The built-in resolver. When `customResolver` is set, it is the fallback
+   * used when `customResolver` gives no valid answer.
+   *
+   * @default 'auto'
+   */
+  resolver?: FlowLocalizationResolver;
+  /**
+   * Asked first, before {@link FlowLocalizationStrategy.resolver}.
+   */
+  customResolver?: FlowCustomLocalizationResolver;
 }
 
 /**
@@ -373,14 +441,34 @@ export type OnboardingStateUpdatedAction =
  */
 export interface CreateFlowViewParamsInput {
   /**
-   * The identifier of the localization to render the flow with, e.g. `en`, `es`, `fr`.
+   * Locale identifiers in order of preference, e.g. `['pt-BR', 'en']`; usually
+   * the device's preferred languages. The flow localization is chosen from them
+   * by {@link CreateFlowViewParamsInput.localizationStrategy}.
    *
    * @remarks
-   * When undefined, `en` is requested rather than the flow's default localization.
-   * If the requested localization does not exist, the flow's default localization is used.
+   * The built-in resolver falls back to the flow's default localization when
+   * nothing matches or the list is empty or omitted. A `customResolver`, if
+   * set, is asked first (also with an empty list, when the flow has more than
+   * one localization) and may choose any of the flow's localizations. Before 4.5, omitting the locale requested `en`; pass
+   * `['en']` to keep that behavior.
    *
    * @see {@link FlowEventView.locale} — the localization the view was actually
    * built with.
+   */
+  preferredLocales?: string[];
+  /**
+   * How the flow localization is chosen from
+   * {@link CreateFlowViewParamsInput.preferredLocales}.
+   *
+   * @default { resolver: 'auto' }
+   */
+  localizationStrategy?: FlowLocalizationStrategy;
+  /**
+   * The identifier of the localization to render the flow with, e.g. `en`, `es`, `fr`.
+   *
+   * @deprecated Use {@link CreateFlowViewParamsInput.preferredLocales}.
+   * `locale: 'es'` is sent as `preferredLocales: ['es']`, and is ignored when
+   * `preferredLocales` is set.
    */
   locale?: string;
   /**
