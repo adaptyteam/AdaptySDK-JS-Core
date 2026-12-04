@@ -3,6 +3,24 @@ import type { FlowDidAskLocalizationEvent } from '@/types/flow-events';
 import type { FlowCustomLocalizationResolver } from './types';
 
 /**
+ * The outcome of asking a custom localization resolver: the chosen
+ * localization, or the reason there is none.
+ */
+export type FlowLocalizationResolution =
+  | { locale: string }
+  | {
+      locale?: undefined;
+      reason:
+        | 'unknown_resolver'
+        | 'no_answer'
+        | 'invalid_answer'
+        | 'promise'
+        | 'threw';
+      /** What the resolver (or its `then` getter) threw. */
+      error?: unknown;
+    };
+
+/**
  * Keeps the custom localization resolvers of flow views being created, so that
  * `flow_view_did_ask_localization` can be routed to the right one.
  *
@@ -42,24 +60,56 @@ export class FlowLocalizationResolverRegistry {
   }
 
   /**
-   * Asks the resolver the event is addressed to.
+   * Asks the resolver the event is addressed to, synchronously.
    *
-   * @returns the chosen localization id, or `undefined` to let the native
-   * fallback resolver choose (unknown resolver id, or a non-string answer).
-   * Rejects if the resolver throws; answer without a result then.
+   * @returns the chosen localization id, or the reason there is none, so that
+   * the caller answers without a result and native uses the fallback resolver.
+   * Never throws: a throwing resolver or `then` getter gives `threw`; a
+   * thenable gives `promise` and gets a no-op rejection handler.
    */
-  async resolve(
-    event: FlowDidAskLocalizationEvent,
-  ): Promise<string | undefined> {
+  resolve(event: FlowDidAskLocalizationEvent): FlowLocalizationResolution {
     const resolver = this.resolvers.get(event.resolverId);
     if (!resolver) {
-      return undefined;
+      return { reason: 'unknown_resolver' };
     }
 
-    const result = await resolver([...event.preferredLocales], {
-      ...event.source,
-      locales: [...event.source.locales],
-    });
-    return typeof result === 'string' ? result : undefined;
+    let answer: unknown;
+    try {
+      answer = resolver([...event.preferredLocales], {
+        ...event.source,
+        locales: [...event.source.locales],
+      });
+      if (typeof answer === 'string') {
+        return { locale: answer };
+      }
+      if (answer === undefined) {
+        return { reason: 'no_answer' };
+      }
+      // `then` is read once: a getter may answer differently on a second read
+      const then =
+        (typeof answer === 'object' || typeof answer === 'function') &&
+        answer !== null
+          ? (answer as { then?: unknown }).then
+          : undefined;
+      if (typeof then === 'function') {
+        silenceThenable(answer, then);
+        return { reason: 'promise' };
+      }
+    } catch (error) {
+      return { reason: 'threw', error };
+    }
+    return { reason: 'invalid_answer' };
   }
+}
+
+const noop = () => undefined;
+
+// Attaches no-op handlers asynchronously, like Promise resolution; a throwing call is swallowed.
+// Reflect.apply: an own `call` on the saved function can't skip the handlers.
+function silenceThenable(thenable: unknown, then: Function): void {
+  Promise.resolve()
+    .then(() => {
+      Reflect.apply(then, thenable, [noop, noop]);
+    })
+    .catch(noop);
 }

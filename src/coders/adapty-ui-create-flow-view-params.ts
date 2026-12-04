@@ -6,6 +6,7 @@ import type {
 } from '@/ui-builder/types';
 import type { FileLocation } from '@/types/inputs';
 import type { Def, Req } from '@/types/schema';
+import { getFlowViewParamsProblem } from '@/ui-builder/flow-localization-strategy';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import {
   colorToHex,
@@ -24,7 +25,7 @@ export interface CreateFlowViewParamsEncodeOptions {
   /**
    * Id of the custom localization resolver, as returned by
    * `FlowLocalizationResolverRegistry.register`. Required when
-   * `localizationStrategy.customResolver` is set: without it native would never
+   * `localizationStrategy` has a `customResolver`: without it native would never
    * ask the resolver, so `encode` throws instead of dropping it silently.
    */
   customLocalizationResolverId?: string;
@@ -33,75 +34,77 @@ export interface CreateFlowViewParamsEncodeOptions {
 export class AdaptyUICreateFlowViewParamsCoder {
   constructor(private readonly platform: IPlatformAdapter) {}
 
+  /**
+   * @throws {AdaptyError} `encodingFailed` for invalid `preferredLocales` or
+   * `localizationStrategy` (untyped JS input), or for a custom resolver without
+   * `customLocalizationResolverId`. The removed `locale` param is ignored.
+   */
   encode(
     data: Model,
     options: CreateFlowViewParamsEncodeOptions = {},
   ): Serializable {
-    // Only a function is a resolver: untyped JS may pass `null`.
-    const hasCustomResolver =
-      typeof data.localizationStrategy?.customResolver === 'function';
-    if (
-      hasCustomResolver &&
-      options.customLocalizationResolverId === undefined
-    ) {
-      throw AdaptyError.failedToEncode(
-        'localizationStrategy.customResolver is set, but no customLocalizationResolverId was given: register the resolver first',
-      );
+    const problem = getFlowViewParamsProblem(data);
+    if (problem !== undefined) {
+      throw AdaptyError.failedToEncode(problem);
+    }
+    const params = data;
+
+    const strategy = params.localizationStrategy ?? 'auto';
+    let localizationStrategy: Def['AdaptyUI.LocalizationStrategy'];
+    if (typeof strategy === 'string') {
+      localizationStrategy = { resolver: strategy };
+    } else {
+      if (options.customLocalizationResolverId === undefined) {
+        throw AdaptyError.failedToEncode(
+          'localizationStrategy.customResolver is set, but no customLocalizationResolverId was given: register the resolver first',
+        );
+      }
+      localizationStrategy = {
+        resolver: strategy.fallbackResolver ?? 'auto',
+        custom_id: options.customLocalizationResolverId,
+      };
     }
 
     const result: Serializable = {
-      preferred_locales: this.encodePreferredLocales(data),
-      localization_strategy: {
-        resolver: data.localizationStrategy?.resolver ?? 'auto',
-        ...(hasCustomResolver && {
-          custom_id: options.customLocalizationResolverId,
-        }),
-      },
+      preferred_locales: params.preferredLocales,
+      localization_strategy: localizationStrategy,
     };
 
-    if (data.customLayoutId !== undefined) {
-      result.custom_layout_id = data.customLayoutId;
+    if (params.customLayoutId !== undefined) {
+      result.custom_layout_id = params.customLayoutId;
     }
 
-    if (data.prefetchProducts !== undefined) {
-      result.preload_products = data.prefetchProducts;
+    if (params.prefetchProducts !== undefined) {
+      result.preload_products = params.prefetchProducts;
     }
 
-    if (data.android?.enableSafeArea !== undefined) {
-      result.enable_safe_area_paddings = data.android.enableSafeArea;
+    if (params.android?.enableSafeArea !== undefined) {
+      result.enable_safe_area_paddings = params.android.enableSafeArea;
     }
 
-    if (data.loadTimeoutMs !== undefined) {
-      result.load_timeout = data.loadTimeoutMs / 1000;
+    if (params.loadTimeoutMs !== undefined) {
+      result.load_timeout = params.loadTimeoutMs / 1000;
     }
 
-    if (data.customTags) {
-      result.custom_tags = data.customTags;
+    if (params.customTags) {
+      result.custom_tags = params.customTags;
     }
 
-    if (data.customTimers) {
-      result.custom_timers = this.encodeCustomTimers(data.customTimers);
+    if (params.customTimers) {
+      result.custom_timers = this.encodeCustomTimers(params.customTimers);
     }
 
-    if (data.customAssets) {
-      result.custom_assets = this.encodeCustomAssets(data.customAssets);
+    if (params.customAssets) {
+      result.custom_assets = this.encodeCustomAssets(params.customAssets);
     }
 
-    if (data.productPurchaseParams) {
+    if (params.productPurchaseParams) {
       result.product_purchase_parameters = this.encodeProductPurchaseParams(
-        data.productPurchaseParams,
+        params.productPurchaseParams,
       );
     }
 
     return result;
-  }
-
-  private encodePreferredLocales(data: Model): Def['AdaptyLocale'][] {
-    // `!= null`: untyped JS may pass null, which means absent
-    if (data.preferredLocales != null) {
-      return [...data.preferredLocales];
-    }
-    return data.locale != null ? [data.locale] : [];
   }
 
   private encodeCustomTimers(

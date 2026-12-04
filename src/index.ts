@@ -63,7 +63,14 @@ export {
   parseFlowEvent,
   parseFlowLocalizationEvent,
 } from './coders/parse-flow';
-export { FlowLocalizationResolverRegistry } from '@/ui-builder/flow-localization-resolver-registry';
+export {
+  FlowLocalizationResolverRegistry,
+  type FlowLocalizationResolution,
+} from '@/ui-builder/flow-localization-resolver-registry';
+export {
+  getFlowViewParamsProblem,
+  getFlowCustomLocalizationResolver,
+} from '@/ui-builder/flow-localization-strategy';
 export { parseOnboardingEvent } from './coders/parse-onboarding';
 
 export { generateId } from './utils/generate-id';
