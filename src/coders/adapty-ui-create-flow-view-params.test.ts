@@ -43,36 +43,6 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     });
   });
 
-  it('should not send the input array itself', () => {
-    const preferredLocales = ['en'];
-    const result = coder.encode({ preferredLocales });
-
-    expect(result.preferred_locales).not.toBe(preferredLocales);
-  });
-
-  it('should copy the validated items, not the iterator', () => {
-    const preferredLocales = ['en'];
-    Object.defineProperty(preferredLocales, Symbol.iterator, {
-      value: function* () {
-        yield 1;
-      },
-    });
-
-    expect(coder.encode({ preferredLocales }).preferred_locales).toStrictEqual([
-      'en',
-    ]);
-  });
-
-  it('should reject a hole masked by an inherited index', () => {
-    const proto = Object.create(Array.prototype) as Record<number, string>;
-    proto[0] = 'de';
-    const preferredLocales: string[] = [];
-    preferredLocales.length = 1;
-    Object.setPrototypeOf(preferredLocales, proto);
-
-    expect(() => coder.encode({ preferredLocales })).toThrow(AdaptyError);
-  });
-
   it('should ignore the removed locale key', () => {
     const input = {
       preferredLocales: [],
@@ -172,23 +142,6 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
       ...localizationDefaults,
       custom_layout_id: 'tablet_layout',
     });
-  });
-
-  it('should read customLayoutId once and encode that value', () => {
-    let reads = 0;
-    const input = {
-      preferredLocales: [],
-      get customLayoutId() {
-        reads++;
-        return reads === 1 ? 'first' : 'second';
-      },
-    };
-
-    expect(coder.encode(input)).toStrictEqual({
-      ...localizationDefaults,
-      custom_layout_id: 'first',
-    });
-    expect(reads).toBe(1);
   });
 
   it('should not read unknown fields', () => {

@@ -1,8 +1,6 @@
 import type {
-  CreateFlowViewParamsInput,
   FlowCustomLocalizationResolver,
   FlowLocalizationResolver,
-  FlowLocalizationStrategy,
 } from './types';
 
 const FLOW_LOCALIZATION_RESOLVERS = [
@@ -38,10 +36,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function hasOwn(value: object, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(value, key);
-}
-
 function describe(value: unknown): string {
   if (typeof value === 'string') return JSON.stringify(value);
   if (typeof value === 'function') return 'a function';
@@ -50,20 +44,10 @@ function describe(value: unknown): string {
   return String(value);
 }
 
-type Reading<T> =
-  | { problem: string; value?: undefined }
-  | { problem?: undefined; value: T };
-
-// Reads each field once and returns a fresh snapshot, so getters can't change the answer.
-function readStrategy(
-  strategy: unknown,
-): Reading<FlowLocalizationStrategy | undefined> {
-  if (strategy === undefined || isResolver(strategy)) {
-    return { value: strategy };
-  }
-  const problem = (hint: string) => ({
-    problem: `\`localizationStrategy\` must be ${STRATEGY_SHAPE}; got ${describe(strategy)}${hint}`,
-  });
+function getStrategyProblem(strategy: unknown): string | undefined {
+  if (strategy === undefined || isResolver(strategy)) return undefined;
+  const problem = (hint: string) =>
+    `\`localizationStrategy\` must be ${STRATEGY_SHAPE}; got ${describe(strategy)}${hint}`;
 
   if (typeof strategy === 'function') {
     return problem(': wrap it as `{ customResolver: fn }`');
@@ -74,156 +58,66 @@ function readStrategy(
   if ('resolver' in strategy) {
     return problem(': `resolver` was replaced by `fallbackResolver`');
   }
-  const customResolver = strategy['customResolver'];
+  const { customResolver, fallbackResolver } = strategy;
   if (typeof customResolver !== 'function') {
     return problem(
       `: \`customResolver\` must be a function, got ${describe(customResolver)}`,
     );
   }
-  const fallbackResolver = strategy['fallbackResolver'];
   if (fallbackResolver !== undefined && !isResolver(fallbackResolver)) {
     return problem(
       `: \`fallbackResolver\` must be ${RESOLVERS_TEXT}, got ${describe(fallbackResolver)}`,
     );
   }
-  return {
-    value: {
-      customResolver: customResolver as FlowCustomLocalizationResolver,
-      ...(fallbackResolver !== undefined && { fallbackResolver }),
-    },
-  };
+  return undefined;
 }
 
-// Copies own indexed items: an iterator or an inherited index can't change the result.
-function readPreferredLocales(locales: unknown): Reading<string[]> {
-  const problem = (got: string) => ({
-    problem: `\`preferredLocales\` must be an array of locale strings, e.g. ['en'] ([] uses the flow's default localization); got ${got}`,
-  });
+function getPreferredLocalesProblem(locales: unknown): string | undefined {
+  const problem = (got: string) =>
+    `\`preferredLocales\` must be an array of locale strings, e.g. ['en'] ([] uses the flow's default localization); got ${got}`;
 
-  if (!Array.isArray(locales)) {
-    return problem(describe(locales));
-  }
-  const length = locales.length;
-  const value: string[] = [];
-  for (let i = 0; i < length; i++) {
-    if (!Object.prototype.hasOwnProperty.call(locales, i)) {
-      return problem(`a sparse array (no item at ${i})`);
-    }
-    const item: unknown = locales[i];
-    if (typeof item !== 'string') {
-      return problem(`${describe(item)} at ${i}`);
-    }
-    value.push(item);
-  }
-  return { value };
-}
-
-// Fields copied as is; localization fields and `android` are read separately.
-const PLAIN_KEYS = [
-  'customLayoutId',
-  'prefetchProducts',
-  'loadTimeoutMs',
-  'customTags',
-  'customTimers',
-  'customAssets',
-  'productPurchaseParams',
-] as const satisfies readonly (keyof CreateFlowViewParamsInput)[];
-
-/**
- * Validates flow view params coming from untyped JS and takes a plain snapshot
- * of the supported fields: each is read once, `preferredLocales` and
- * `localizationStrategy` are fresh validated copies, unknown fields and the
- * removed `locale` are never read. A supported option that is an own key keeps
- * its value even when it is `undefined`, and `android` becomes a fresh copy, so
- * spreading the snapshot over defaults works like spreading the input.
- * Never throws.
- *
- * @returns a human-readable problem, or the snapshot.
- * @internal
- */
-export function readFlowViewParams(
-  params: unknown,
-):
-  | { problem: string; params?: undefined }
-  | { problem?: undefined; params: CreateFlowViewParamsInput } {
-  try {
-    if (!isObject(params)) {
-      return {
-        problem: `flow view params must be an object with \`preferredLocales\`; got ${describe(params)}`,
-      };
-    }
-    const locales = readPreferredLocales(params['preferredLocales']);
-    if (locales.problem !== undefined) return { problem: locales.problem };
-    const strategy = readStrategy(params['localizationStrategy']);
-    if (strategy.problem !== undefined) return { problem: strategy.problem };
-
-    // Own data properties under known keys only: no `__proto__` setter, no unknown reads
-    const snapshot: Record<string, unknown> = {
-      preferredLocales: locales.value,
-    };
-    if (strategy.value !== undefined) {
-      snapshot['localizationStrategy'] = strategy.value;
-    }
-    // An own key set to `undefined` is kept, so it still overrides SDK defaults
-    for (const key of PLAIN_KEYS) {
-      const value = params[key];
-      if (value !== undefined || hasOwn(params, key)) snapshot[key] = value;
-    }
-    const android = params['android'];
-    if (isObject(android)) {
-      const copy: Record<string, unknown> = {};
-      const enableSafeArea = android['enableSafeArea'];
-      if (enableSafeArea !== undefined || hasOwn(android, 'enableSafeArea')) {
-        copy['enableSafeArea'] = enableSafeArea;
-      }
-      snapshot['android'] = copy;
-    } else if (android !== undefined || hasOwn(params, 'android')) {
-      snapshot['android'] = android;
-    }
-    return { params: snapshot as unknown as CreateFlowViewParamsInput };
-  } catch (error) {
-    return {
-      problem: `flow view params could not be read: ${describe(error instanceof Error ? error.message : error)}`,
-    };
-  }
+  if (!Array.isArray(locales)) return problem(describe(locales));
+  const index = locales.findIndex(item => typeof item !== 'string');
+  return index === -1
+    ? undefined
+    : problem(`${describe(locales[index])} at ${index}`);
 }
 
 /**
- * Validates flow view params coming from untyped JS.
+ * Validates `preferredLocales` and `localizationStrategy` of flow view params
+ * coming from untyped JS.
  *
- * @returns a human-readable problem with `preferredLocales` or
- * `localizationStrategy`, or `undefined` when they are valid. Never throws.
+ * @returns a human-readable problem, or `undefined` when they are valid.
  * @internal
  */
 export function getFlowViewParamsProblem(params: unknown): string | undefined {
-  return readFlowViewParams(params).problem;
+  if (!isObject(params)) {
+    return `flow view params must be an object with \`preferredLocales\`; got ${describe(params)}`;
+  }
+  return (
+    getPreferredLocalesProblem(params['preferredLocales']) ??
+    getStrategyProblem(params['localizationStrategy'])
+  );
 }
 
 /**
  * @returns the custom resolver of a valid strategy, or `undefined` for a
- * built-in or invalid one. Never throws.
+ * built-in or invalid one.
  * @internal
  */
 export function getFlowCustomLocalizationResolver(
   strategy: unknown,
 ): FlowCustomLocalizationResolver | undefined {
-  try {
-    const result = readStrategy(strategy);
-    return isObject(result.value) ? result.value.customResolver : undefined;
-  } catch {
+  if (!isObject(strategy) || getStrategyProblem(strategy) !== undefined) {
     return undefined;
   }
+  return strategy['customResolver'] as FlowCustomLocalizationResolver;
 }
 
 /**
  * Whether untyped JS still passes the removed `locale` param (`null` counts).
- * Never throws.
  * @internal
  */
 export function hasRemovedFlowLocale(params: unknown): boolean {
-  try {
-    return isObject(params) && params['locale'] !== undefined;
-  } catch {
-    return false;
-  }
+  return isObject(params) && params['locale'] !== undefined;
 }

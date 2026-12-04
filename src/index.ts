@@ -71,7 +71,6 @@ export {
   getFlowViewParamsProblem,
   getFlowCustomLocalizationResolver,
   hasRemovedFlowLocale,
-  readFlowViewParams,
 } from '@/ui-builder/flow-localization-strategy';
 export { parseOnboardingEvent } from './coders/parse-onboarding';
 

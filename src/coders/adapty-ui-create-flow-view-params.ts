@@ -6,7 +6,7 @@ import type {
 } from '@/ui-builder/types';
 import type { FileLocation } from '@/types/inputs';
 import type { Def, Req } from '@/types/schema';
-import { readFlowViewParams } from '@/ui-builder/flow-localization-strategy';
+import { getFlowViewParamsProblem } from '@/ui-builder/flow-localization-strategy';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import {
   colorToHex,
@@ -43,15 +43,13 @@ export class AdaptyUICreateFlowViewParamsCoder {
     data: Model,
     options: CreateFlowViewParamsEncodeOptions = {},
   ): Serializable {
-    // Everything is encoded from the validated snapshot; `data` is read only once
-    const checked = readFlowViewParams(data);
-    if (checked.problem !== undefined) {
-      throw AdaptyError.failedToEncode(checked.problem);
+    const problem = getFlowViewParamsProblem(data);
+    if (problem !== undefined) {
+      throw AdaptyError.failedToEncode(problem);
     }
-    const params = checked.params;
-    const { preferredLocales, localizationStrategy: strategyInput } = params;
+    const params = data;
 
-    const strategy = strategyInput ?? 'auto';
+    const strategy = params.localizationStrategy ?? 'auto';
     let localizationStrategy: Def['AdaptyUI.LocalizationStrategy'];
     if (typeof strategy === 'string') {
       localizationStrategy = { resolver: strategy };
@@ -68,7 +66,7 @@ export class AdaptyUICreateFlowViewParamsCoder {
     }
 
     const result: Serializable = {
-      preferred_locales: preferredLocales,
+      preferred_locales: params.preferredLocales,
       localization_strategy: localizationStrategy,
     };
 

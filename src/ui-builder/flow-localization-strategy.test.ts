@@ -2,7 +2,6 @@ import {
   getFlowCustomLocalizationResolver,
   getFlowViewParamsProblem,
   hasRemovedFlowLocale,
-  readFlowViewParams,
 } from './flow-localization-strategy';
 import type {
   CreateFlowViewParamsInput,
@@ -136,16 +135,6 @@ describe('getFlowViewParamsProblem', () => {
     expect(getFlowViewParamsProblem(params)).toContain('preferredLocales');
   });
 
-  it('reports a hole masked by an inherited index', () => {
-    const proto = Object.create(Array.prototype) as Record<number, string>;
-    proto[1] = 'de';
-    // eslint-disable-next-line no-sparse-arrays
-    const preferredLocales = ['en', , 'fr'];
-    Object.setPrototypeOf(preferredLocales, proto);
-
-    expect(getFlowViewParamsProblem({ preferredLocales })).toContain('sparse');
-  });
-
   it.each([undefined, null, 'en', 42])('reports non-object params %p', p => {
     expect(getFlowViewParamsProblem(p)).toEqual(expect.any(String));
   });
@@ -154,15 +143,6 @@ describe('getFlowViewParamsProblem', () => {
     expect(
       getFlowViewParamsProblem({ preferredLocales: [], locale: 'en' }),
     ).toBeUndefined();
-  });
-
-  it('never throws on hostile input', () => {
-    const hostile = {
-      get preferredLocales(): string[] {
-        throw new Error('boom');
-      },
-    };
-    expect(getFlowViewParamsProblem(hostile)).toEqual(expect.any(String));
   });
 });
 
@@ -190,15 +170,6 @@ describe('getFlowCustomLocalizationResolver', () => {
   ])('returns undefined for %p', strategy => {
     expect(getFlowCustomLocalizationResolver(strategy)).toBeUndefined();
   });
-
-  it('never throws', () => {
-    const hostile = {
-      get customResolver(): never {
-        throw new Error('boom');
-      },
-    };
-    expect(getFlowCustomLocalizationResolver(hostile)).toBeUndefined();
-  });
 });
 
 describe('hasRemovedFlowLocale', () => {
@@ -213,191 +184,5 @@ describe('hasRemovedFlowLocale', () => {
     ['locale', false],
   ])('%p → %p', (params, expected) => {
     expect(hasRemovedFlowLocale(params)).toBe(expected);
-  });
-});
-
-describe('readFlowViewParams', () => {
-  it('reads every field once into a plain snapshot without locale', () => {
-    const reads: Record<string, number> = {};
-    const field = <T>(name: string, value: T) => ({
-      enumerable: true,
-      get: () => {
-        reads[name] = (reads[name] ?? 0) + 1;
-        return value;
-      },
-    });
-    const strategy = Object.defineProperties(
-      {},
-      {
-        customResolver: field('customResolver', fn),
-        fallbackResolver: field('fallbackResolver', 'legacy'),
-      },
-    );
-    const params = Object.defineProperties(
-      {},
-      {
-        preferredLocales: field('preferredLocales', ['en']),
-        localizationStrategy: field('localizationStrategy', strategy),
-        locale: field('locale', 1n),
-        customTags: field('customTags', { a: 'b' }),
-      },
-    );
-
-    const result = readFlowViewParams(params);
-
-    expect(result).toStrictEqual({
-      params: {
-        preferredLocales: ['en'],
-        localizationStrategy: {
-          customResolver: fn,
-          fallbackResolver: 'legacy',
-        },
-        customTags: { a: 'b' },
-      },
-    });
-    expect(reads).toStrictEqual({
-      preferredLocales: 1,
-      localizationStrategy: 1,
-      customResolver: 1,
-      fallbackResolver: 1,
-      customTags: 1,
-    });
-  });
-
-  it('copies own indexed items, not the iterator', () => {
-    const preferredLocales = ['en'];
-    Object.defineProperty(preferredLocales, Symbol.iterator, {
-      value: function* () {
-        yield 1;
-      },
-    });
-
-    expect(readFlowViewParams({ preferredLocales }).params).toStrictEqual({
-      preferredLocales: ['en'],
-    });
-  });
-
-  it('reports a throwing getter instead of throwing', () => {
-    const params = {
-      preferredLocales: [],
-      get localizationStrategy(): never {
-        throw new Error('boom');
-      },
-    };
-
-    expect(readFlowViewParams(params).problem).toContain('boom');
-  });
-
-  it('ignores an own __proto__ key instead of inheriting a strategy from it', () => {
-    const params: unknown = JSON.parse(
-      '{"preferredLocales":[],"__proto__":{"localizationStrategy":"typo"}}',
-    );
-
-    const result = readFlowViewParams(params);
-
-    expect(result).toStrictEqual({ params: { preferredLocales: [] } });
-    expect(Object.getPrototypeOf(result.params)).toBe(Object.prototype);
-    expect(result.params?.localizationStrategy).toBeUndefined();
-  });
-
-  it('still rejects an own invalid strategy next to an own __proto__ key', () => {
-    const params: unknown = JSON.parse(
-      '{"preferredLocales":[],"localizationStrategy":"typo","__proto__":{}}',
-    );
-
-    expect(readFlowViewParams(params).problem).toContain('"typo"');
-  });
-
-  it('snapshots only supported fields and never reads unknown ones', () => {
-    const params = {
-      preferredLocales: ['en'],
-      customLayoutId: 'tablet',
-      get unknown(): never {
-        throw new Error('unknown read');
-      },
-    };
-
-    expect(readFlowViewParams(params)).toStrictEqual({
-      params: { preferredLocales: ['en'], customLayoutId: 'tablet' },
-    });
-  });
-
-  it('keeps own supported options set to undefined and an empty android', () => {
-    const result = readFlowViewParams({
-      preferredLocales: [],
-      prefetchProducts: undefined,
-      customLayoutId: undefined,
-      android: {},
-    });
-
-    expect(result.params).toStrictEqual({
-      preferredLocales: [],
-      prefetchProducts: undefined,
-      customLayoutId: undefined,
-      android: {},
-    });
-    expect(Object.keys(result.params ?? {}).sort()).toStrictEqual([
-      'android',
-      'customLayoutId',
-      'preferredLocales',
-      'prefetchProducts',
-    ]);
-    // Merged like the previous spread: explicit options win over defaults
-    expect({
-      prefetchProducts: true,
-      android: { enableSafeArea: false },
-      ...result.params,
-    }).toMatchObject({ prefetchProducts: undefined, android: {} });
-  });
-
-  it('keeps own android values as is and its own undefined enableSafeArea', () => {
-    expect(
-      readFlowViewParams({ preferredLocales: [], android: undefined }).params,
-    ).toStrictEqual({ preferredLocales: [], android: undefined });
-    expect(
-      readFlowViewParams({
-        preferredLocales: [],
-        android: { enableSafeArea: undefined, extra: 1 },
-      }).params,
-    ).toStrictEqual({
-      preferredLocales: [],
-      android: { enableSafeArea: undefined },
-    });
-  });
-
-  it('reads android and its enableSafeArea once', () => {
-    let androidReads = 0;
-    let safeAreaReads = 0;
-    const android = {
-      get enableSafeArea() {
-        safeAreaReads++;
-        return true;
-      },
-    };
-    const params = {
-      preferredLocales: [],
-      get android() {
-        androidReads++;
-        return android;
-      },
-    };
-
-    expect(readFlowViewParams(params).params).toStrictEqual({
-      preferredLocales: [],
-      android: { enableSafeArea: true },
-    });
-    expect([androidReads, safeAreaReads]).toStrictEqual([1, 1]);
-  });
-
-  it('omits supported options that are not own properties', () => {
-    expect(readFlowViewParams({ preferredLocales: [] }).params).toStrictEqual({
-      preferredLocales: [],
-    });
-  });
-
-  it('reports invalid params', () => {
-    expect(readFlowViewParams({ preferredLocales: 'en' })).toStrictEqual({
-      problem: expect.stringContaining('preferredLocales'),
-    });
   });
 });
