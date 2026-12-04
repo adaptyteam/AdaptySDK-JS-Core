@@ -1,9 +1,8 @@
 import type { IPlatformAdapter, PlatformOS } from '@/adapters/interfaces';
 import { AdaptyUICreateFlowViewParamsCoder } from './adapty-ui-create-flow-view-params';
-import type {
-  CreateFlowViewParamsInput,
-  FlowCustomLocalizationResolver,
-} from '@/ui-builder/types';
+import type { CreateFlowViewParamsInput } from '@/ui-builder/types';
+import { AdaptyError } from '@/adapty-error';
+import { ErrorCodeName } from '@/types/error';
 import type { AdaptyProductIdentifier } from '@/types';
 
 describe('AdaptyUICreateFlowViewParamsCoder', () => {
@@ -23,6 +22,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode basic params', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       prefetchProducts: true,
       loadTimeoutMs: 10000,
     };
@@ -43,35 +43,6 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     });
   });
 
-  it('should send deprecated locale as a single preferred locale', () => {
-    expect(coder.encode({ locale: 'es' })).toStrictEqual({
-      ...localizationDefaults,
-      preferred_locales: ['es'],
-    });
-  });
-
-  it('should prefer preferredLocales over deprecated locale', () => {
-    expect(
-      coder.encode({ locale: 'es', preferredLocales: ['fr'] })
-        .preferred_locales,
-    ).toStrictEqual(['fr']);
-    expect(
-      coder.encode({ locale: 'es', preferredLocales: [] }).preferred_locales,
-    ).toStrictEqual([]);
-  });
-
-  // Untyped JS callers: before 4.5 a null locale was sent and treated as absent.
-  it.each([
-    [{ locale: null }, []],
-    [{ preferredLocales: null }, []],
-    [{ preferredLocales: null, locale: 'es' }, ['es']],
-  ])('should treat null in %j as absent', (input, expected) => {
-    expect(
-      coder.encode(input as unknown as CreateFlowViewParamsInput)
-        .preferred_locales,
-    ).toStrictEqual(expected);
-  });
-
   it('should not send the input array itself', () => {
     const preferredLocales = ['en'];
     const result = coder.encode({ preferredLocales });
@@ -79,23 +50,70 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     expect(result.preferred_locales).not.toBe(preferredLocales);
   });
 
+  it('should copy the validated items, not the iterator', () => {
+    const preferredLocales = ['en'];
+    Object.defineProperty(preferredLocales, Symbol.iterator, {
+      value: function* () {
+        yield 1;
+      },
+    });
+
+    expect(coder.encode({ preferredLocales }).preferred_locales).toStrictEqual([
+      'en',
+    ]);
+  });
+
+  it('should reject a hole masked by an inherited index', () => {
+    const proto = Object.create(Array.prototype) as Record<number, string>;
+    proto[0] = 'de';
+    const preferredLocales: string[] = [];
+    preferredLocales.length = 1;
+    Object.setPrototypeOf(preferredLocales, proto);
+
+    expect(() => coder.encode({ preferredLocales })).toThrow(AdaptyError);
+  });
+
+  it('should ignore the removed locale key', () => {
+    const input = {
+      preferredLocales: [],
+      locale: 'es',
+    } as unknown as CreateFlowViewParamsInput;
+
+    expect(coder.encode(input)).toStrictEqual(localizationDefaults);
+  });
+
   it.each(['auto', 'system', 'legacy'] as const)(
-    'should encode the %s resolver',
+    'should encode the %s resolver without custom_id',
     resolver => {
       expect(
-        coder.encode({ localizationStrategy: { resolver } })
-          .localization_strategy,
+        coder.encode(
+          { preferredLocales: [], localizationStrategy: resolver },
+          { customLocalizationResolverId: 'res-1' },
+        ).localization_strategy,
       ).toStrictEqual({ resolver });
     },
   );
 
-  it('should send custom_id when a resolver id is given', () => {
+  it('should send custom_id with the auto fallback by default', () => {
     expect(
       coder.encode(
         {
+          preferredLocales: [],
+          localizationStrategy: { customResolver: () => 'en' },
+        },
+        { customLocalizationResolverId: 'res-1' },
+      ).localization_strategy,
+    ).toStrictEqual({ resolver: 'auto', custom_id: 'res-1' });
+  });
+
+  it('should send the fallbackResolver with custom_id', () => {
+    expect(
+      coder.encode(
+        {
+          preferredLocales: [],
           localizationStrategy: {
-            resolver: 'system',
             customResolver: () => 'en',
+            fallbackResolver: 'system',
           },
         },
         { customLocalizationResolverId: 'res-1' },
@@ -103,35 +121,48 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     ).toStrictEqual({ resolver: 'system', custom_id: 'res-1' });
   });
 
-  it('should not send custom_id without a customResolver', () => {
-    expect(
-      coder.encode(
-        { localizationStrategy: { resolver: 'legacy' } },
-        { customLocalizationResolverId: 'res-1' },
-      ).localization_strategy,
-    ).toStrictEqual({ resolver: 'legacy' });
-  });
-
   it('should throw rather than drop a customResolver without an id', () => {
     expect(() =>
       coder.encode({
+        preferredLocales: [],
         localizationStrategy: { customResolver: () => 'en' },
       }),
     ).toThrow('no customLocalizationResolverId');
   });
 
-  it('should treat a non-function customResolver as absent', () => {
-    expect(
-      coder.encode({
-        localizationStrategy: {
-          customResolver: null as unknown as FlowCustomLocalizationResolver,
-        },
-      }).localization_strategy,
-    ).toStrictEqual({ resolver: 'auto' });
+  it.each<[string, unknown]>([
+    [
+      'an invalid strategy',
+      { preferredLocales: [], localizationStrategy: 'sytem' },
+    ],
+    [
+      'the old strategy shape',
+      { preferredLocales: [], localizationStrategy: { resolver: 'system' } },
+    ],
+    [
+      'a null customResolver',
+      { preferredLocales: [], localizationStrategy: { customResolver: null } },
+    ],
+    ['missing preferredLocales', {}],
+    ['invalid preferredLocales', { preferredLocales: [1] }],
+  ])('should throw encodingFailed for %s', (_name, input) => {
+    let error: unknown;
+    try {
+      coder.encode(input as CreateFlowViewParamsInput, {
+        customLocalizationResolverId: 'res-1',
+      });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(AdaptyError);
+    expect((error as AdaptyError).adaptyCode).toBe(
+      ErrorCodeName.encodingFailed,
+    );
   });
 
   it('should encode customLayoutId', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customLayoutId: 'tablet_layout',
     };
 
@@ -143,6 +174,45 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     });
   });
 
+  it('should read customLayoutId once and encode that value', () => {
+    let reads = 0;
+    const input = {
+      preferredLocales: [],
+      get customLayoutId() {
+        reads++;
+        return reads === 1 ? 'first' : 'second';
+      },
+    };
+
+    expect(coder.encode(input)).toStrictEqual({
+      ...localizationDefaults,
+      custom_layout_id: 'first',
+    });
+    expect(reads).toBe(1);
+  });
+
+  it('should not read unknown fields', () => {
+    const input = {
+      preferredLocales: ['en'],
+      get unknown(): never {
+        throw new Error('unknown read');
+      },
+    };
+
+    expect(coder.encode(input)).toStrictEqual({
+      ...localizationDefaults,
+      preferred_locales: ['en'],
+    });
+  });
+
+  it('should not take a strategy from an own __proto__ key', () => {
+    const input = JSON.parse(
+      '{"preferredLocales":[],"__proto__":{"localizationStrategy":"typo"}}',
+    ) as CreateFlowViewParamsInput;
+
+    expect(coder.encode(input)).toStrictEqual(localizationDefaults);
+  });
+
   it('should omit custom_layout_id when customLayoutId is undefined', () => {
     expect(coder.encode({ preferredLocales: ['en'] })).not.toHaveProperty(
       'custom_layout_id',
@@ -151,6 +221,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode custom tags', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customTags: {
         USERNAME: 'John',
         CITY: 'New York',
@@ -171,6 +242,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
   it('should encode custom timers', () => {
     const date = new Date('2024-01-01T12:00:00.000Z');
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customTimers: {
         TIMER1: date,
       },
@@ -188,6 +260,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode color assets', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customAssets: {
         primaryColor: {
           type: 'color',
@@ -227,6 +300,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode image assets', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customAssets: {
         base64Image: {
           type: 'image',
@@ -259,6 +333,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
   it('should encode gradient assets', () => {
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customAssets: {
         gradient1: {
           type: 'linear-gradient',
@@ -293,6 +368,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     };
 
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       productPurchaseParams: [
         {
           productId,
@@ -322,6 +398,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     };
 
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       productPurchaseParams: [
         {
           productId,
@@ -346,6 +423,7 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
   it('should encode asset_id with android suffixes on Android', () => {
     coder = createCoder('android');
     const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
       customAssets: {
         imgRel: { type: 'image', relativeAssetPath: 'images/test.png' },
         videoRel: { type: 'video', relativeAssetPath: 'videos/intro.mp4' },
@@ -384,29 +462,42 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
   });
 
   it('should encode android.enableSafeArea to enable_safe_area_paddings', () => {
-    expect(coder.encode({ android: { enableSafeArea: true } })).toEqual({
+    expect(
+      coder.encode({ preferredLocales: [], android: { enableSafeArea: true } }),
+    ).toEqual({
       ...localizationDefaults,
       enable_safe_area_paddings: true,
     });
-    expect(coder.encode({ android: { enableSafeArea: false } })).toEqual({
+    expect(
+      coder.encode({
+        preferredLocales: [],
+        android: { enableSafeArea: false },
+      }),
+    ).toEqual({
       ...localizationDefaults,
       enable_safe_area_paddings: false,
     });
   });
 
   it('should omit enable_safe_area_paddings when android.enableSafeArea is undefined', () => {
-    const input: CreateFlowViewParamsInput = { prefetchProducts: true };
+    const input: CreateFlowViewParamsInput = {
+      preferredLocales: [],
+      prefetchProducts: true,
+    };
     const result = coder.encode(input);
     expect(result).not.toHaveProperty('enable_safe_area_paddings');
 
-    const emptyAndroid: CreateFlowViewParamsInput = { android: {} };
+    const emptyAndroid: CreateFlowViewParamsInput = {
+      preferredLocales: [],
+      android: {},
+    };
     expect(coder.encode(emptyAndroid)).not.toHaveProperty(
       'enable_safe_area_paddings',
     );
   });
 
-  it('should handle empty input', () => {
-    const input: CreateFlowViewParamsInput = {};
+  it('should handle input with only an empty preferredLocales', () => {
+    const input: CreateFlowViewParamsInput = { preferredLocales: [] };
 
     const result = coder.encode(input);
 
