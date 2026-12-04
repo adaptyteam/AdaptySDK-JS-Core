@@ -70,7 +70,6 @@ export {
 export {
   getFlowViewParamsProblem,
   getFlowCustomLocalizationResolver,
-  hasRemovedFlowLocale,
 } from '@/ui-builder/flow-localization-strategy';
 export { parseOnboardingEvent } from './coders/parse-onboarding';
 

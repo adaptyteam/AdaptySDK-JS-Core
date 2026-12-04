@@ -113,11 +113,3 @@ export function getFlowCustomLocalizationResolver(
   }
   return strategy['customResolver'] as FlowCustomLocalizationResolver;
 }
-
-/**
- * Whether untyped JS still passes the removed `locale` param (`null` counts).
- * @internal
- */
-export function hasRemovedFlowLocale(params: unknown): boolean {
-  return isObject(params) && params['locale'] !== undefined;
-}

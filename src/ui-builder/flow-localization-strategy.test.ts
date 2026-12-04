@@ -1,7 +1,6 @@
 import {
   getFlowCustomLocalizationResolver,
   getFlowViewParamsProblem,
-  hasRemovedFlowLocale,
 } from './flow-localization-strategy';
 import type {
   CreateFlowViewParamsInput,
@@ -169,20 +168,5 @@ describe('getFlowCustomLocalizationResolver', () => {
     { resolver: undefined, customResolver: fn },
   ])('returns undefined for %p', strategy => {
     expect(getFlowCustomLocalizationResolver(strategy)).toBeUndefined();
-  });
-});
-
-describe('hasRemovedFlowLocale', () => {
-  it.each<[unknown, boolean]>([
-    [{ locale: 'en' }, true],
-    [{ locale: null }, true],
-    [{ locale: '' }, true],
-    [{ locale: undefined }, false],
-    [{ preferredLocales: [] }, false],
-    [undefined, false],
-    [null, false],
-    ['locale', false],
-  ])('%p → %p', (params, expected) => {
-    expect(hasRemovedFlowLocale(params)).toBe(expected);
   });
 });
