@@ -29,6 +29,7 @@ export type { LogSink, LoggerConfig, LogEvent } from './logger';
 export { AdaptyError } from './adapty-error';
 export type { AdaptyErrorInput } from './adapty-error';
 export { CoderFactory } from './coders/factory';
+export type { CreateFlowViewParamsEncodeOptions } from './coders/adapty-ui-create-flow-view-params';
 export type { CoderDependencies } from './coders/factory';
 export type { Converter } from './coders/types';
 export type { ErrorConverter } from './coders/error-coder';
@@ -58,7 +59,18 @@ export {
   parseCommonEvent,
   type AdaptyType,
 } from './coders/parse';
-export { parseFlowEvent } from './coders/parse-flow';
+export {
+  parseFlowEvent,
+  parseFlowLocalizationEvent,
+} from './coders/parse-flow';
+export {
+  FlowLocalizationResolverRegistry,
+  type FlowLocalizationResolution,
+} from '@/ui-builder/flow-localization-resolver-registry';
+export {
+  getFlowViewParamsProblem,
+  getFlowCustomLocalizationResolver,
+} from '@/ui-builder/flow-localization-strategy';
 export { parseOnboardingEvent } from './coders/parse-onboarding';
 
 export { generateId } from './utils/generate-id';

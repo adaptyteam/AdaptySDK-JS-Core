@@ -51,6 +51,7 @@ export const MethodNames = [
   'update_profile',
   'update_refund_preference',
   'flow_view_did_answer_permission',
+  'flow_view_did_answer_localization',
   'adapty_ui_open_url',
   'adapty_ui_request_app_review',
   'observer_purchase_did_start',
