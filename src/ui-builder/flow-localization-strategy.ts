@@ -83,9 +83,17 @@ function getPreferredLocalesProblem(locales: unknown): string | undefined {
     : problem(`${describe(locales[index])} at ${index}`);
 }
 
+// Shape check only: serializability and cycles are documented, not checked.
+function getStartPayloadProblem(value: unknown): string | undefined {
+  if (value === undefined || (isObject(value) && !Array.isArray(value))) {
+    return undefined;
+  }
+  return `startPayload must be an object; got ${describe(value)}`;
+}
+
 /**
- * Validates `preferredLocales` and `localizationStrategy` of flow view params
- * coming from untyped JS.
+ * Validates `preferredLocales`, `localizationStrategy` and `startPayload` of
+ * flow view params coming from untyped JS.
  *
  * @returns a human-readable problem, or `undefined` when they are valid.
  * @internal
@@ -96,7 +104,8 @@ export function getFlowViewParamsProblem(params: unknown): string | undefined {
   }
   return (
     getPreferredLocalesProblem(params['preferredLocales']) ??
-    getStrategyProblem(params['localizationStrategy'])
+    getStrategyProblem(params['localizationStrategy']) ??
+    getStartPayloadProblem(params['startPayload'])
   );
 }
 

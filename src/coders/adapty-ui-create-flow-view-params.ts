@@ -35,9 +35,9 @@ export class AdaptyUICreateFlowViewParamsCoder {
   constructor(private readonly platform: IPlatformAdapter) {}
 
   /**
-   * @throws {AdaptyError} `encodingFailed` for invalid `preferredLocales` or
-   * `localizationStrategy` (untyped JS input), or for a custom resolver without
-   * `customLocalizationResolverId`. The removed `locale` param is ignored.
+   * @throws {AdaptyError} `encodingFailed` for invalid `preferredLocales`,
+   * `localizationStrategy` or a non-object `startPayload` (untyped JS input),
+   * or for a custom resolver without `customLocalizationResolverId`. The removed `locale` param is ignored.
    */
   encode(
     data: Model,
@@ -96,6 +96,10 @@ export class AdaptyUICreateFlowViewParamsCoder {
 
     if (params.customAssets) {
       result.custom_assets = this.encodeCustomAssets(params.customAssets);
+    }
+
+    if (params.startPayload !== undefined) {
+      result.start_payload = params.startPayload;
     }
 
     if (params.productPurchaseParams) {
