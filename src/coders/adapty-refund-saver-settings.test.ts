@@ -77,4 +77,11 @@ describe('AdaptyRefundSaverSettingsCoder', () => {
   it('round-trips encode(decode(x))', () => {
     expect(coder.encode(coder.decode(sample))).toEqual(sample);
   });
+
+  it('round-trips without collecting_refund_data_consent', () => {
+    const { collecting_refund_data_consent: _omit, ...rest } = sample;
+    const encoded = coder.encode(coder.decode(rest));
+    expect(encoded).toEqual(rest);
+    expect(encoded).not.toHaveProperty('collecting_refund_data_consent');
+  });
 });

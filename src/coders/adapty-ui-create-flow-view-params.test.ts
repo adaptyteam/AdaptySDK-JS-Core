@@ -474,6 +474,12 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
     );
   });
 
+  it('should omit start_payload when startPayload is explicitly undefined', () => {
+    expect(
+      coder.encode({ preferredLocales: [], startPayload: undefined }),
+    ).not.toHaveProperty('start_payload');
+  });
+
   it.each([
     ['null', null],
     ['an array', []],

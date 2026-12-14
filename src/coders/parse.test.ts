@@ -157,6 +157,10 @@ describe('parseMethodResult', () => {
         type: 'AdaptyUiOnboardingStateUpdatedAction',
         method: 'createUiOnboardingStateUpdatedActionCoder',
       },
+      {
+        type: 'AdaptyRefundSaverSettings',
+        method: 'createRefundSaverSettingsCoder',
+      },
       { type: 'BridgeError', method: 'createBridgeErrorCoder' },
       {
         type: 'Array<AdaptyPaywallProduct>',

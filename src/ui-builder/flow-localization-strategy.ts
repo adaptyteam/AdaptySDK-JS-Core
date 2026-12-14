@@ -88,7 +88,7 @@ function getStartPayloadProblem(value: unknown): string | undefined {
   if (value === undefined || (isObject(value) && !Array.isArray(value))) {
     return undefined;
   }
-  return `startPayload must be an object; got ${describe(value)}`;
+  return `\`startPayload\` must be an object; got ${describe(value)}`;
 }
 
 /**

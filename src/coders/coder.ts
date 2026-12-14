@@ -109,7 +109,7 @@ export abstract class Coder<
       }
 
       const converter = property.converter;
-      // Optional field set to undefined: omit the key, converters expect a value
+      // Field set to undefined: omit the key (converters expect a value)
       if (converter && data[key] === undefined) continue;
 
       this.assignNestedValue(
