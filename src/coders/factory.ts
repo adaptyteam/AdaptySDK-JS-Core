@@ -42,6 +42,7 @@ import { AdaptyUiMediaCacheCoder } from './adapty-ui-media-cache';
 import { AdaptyUiOnboardingMetaCoder } from './adapty-ui-onboarding-meta';
 import { AdaptyUiOnboardingStateParamsCoder } from './adapty-ui-onboarding-state-params';
 import { AdaptyUiOnboardingStateUpdatedActionCoder } from './adapty-ui-onboarding-state-updated-action';
+import { AdaptyVirtualCurrencyBalanceCoder } from './adapty-virtual-currency-balance';
 import { ArrayCoder } from './array';
 import { BridgeErrorCoder } from './bridge-error';
 import { DateCoder } from './date';
@@ -239,6 +240,10 @@ export class CoderFactory {
 
   createUiOnboardingStateUpdatedActionCoder(): AdaptyUiOnboardingStateUpdatedActionCoder {
     return new AdaptyUiOnboardingStateUpdatedActionCoder(this.deps.platform);
+  }
+
+  createVirtualCurrencyBalanceCoder(): AdaptyVirtualCurrencyBalanceCoder {
+    return new AdaptyVirtualCurrencyBalanceCoder(this.deps.platform);
   }
 
   createBridgeErrorCoder(): BridgeErrorCoder {

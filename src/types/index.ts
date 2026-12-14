@@ -424,6 +424,25 @@ export interface AdaptyProfile {
    * @readonly
    */
   readonly subscriptions?: Record<string, AdaptySubscription>;
+
+  /**
+   * Virtual currency balances keyed by the currency code set in the Adapty Dashboard.
+   * `undefined` when the server returns no balances.
+   * @readonly
+   */
+  readonly virtualCurrencies?: Record<string, AdaptyVirtualCurrencyBalance>;
+}
+
+/**
+ * Balance of a virtual currency.
+ * @public
+ */
+export interface AdaptyVirtualCurrencyBalance {
+  /**
+   * The amount of currency available.
+   * @readonly
+   */
+  readonly available: number;
 }
 
 /**

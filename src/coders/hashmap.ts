@@ -14,25 +14,21 @@ export class HashmapCoder<T extends Converter<any, any>> implements Converter<
   decode(
     input: Record<string, unknown>,
   ): Record<string, ReturnType<T['decode']>> {
-    const result: Record<string, any> = {};
-
-    Object.keys(input).forEach(key => {
-      const property = input[key as string];
-
-      result[key] = this.coder?.decode(property) ?? property;
-    });
-
-    return result;
+    // fromEntries defines own keys, so "__proto__" stays a plain key
+    return Object.fromEntries(
+      Object.keys(input).map(key => {
+        const property = input[key];
+        return [key, this.coder?.decode(property) ?? property];
+      }),
+    );
   }
 
   encode(value: Record<string, any>): Record<string, unknown> {
-    const result: Record<string, unknown> = {};
-
-    Object.keys(value).forEach(key => {
-      const property = value[key as string];
-      result[key] = this.coder?.encode(property) ?? property;
-    });
-
-    return result;
+    return Object.fromEntries(
+      Object.keys(value).map(key => {
+        const property = value[key];
+        return [key, this.coder?.encode(property) ?? property];
+      }),
+    );
   }
 }
