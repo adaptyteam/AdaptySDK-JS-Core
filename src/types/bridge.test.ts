@@ -2,25 +2,31 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import yaml from 'js-yaml';
 import { MethodNames, GLOBAL_EVENT_TO_NATIVE_EVENT } from './bridge';
+import { FlowEventId, FLOW_ASK_LOCALIZATION_EVENT_ID } from './flow-events';
+import { OnboardingEventId } from './onboarding-events';
+import type { NativeEventIdType } from './native-events';
 
 /**
  * Only the slice of cross_platform.yaml this test reads.
  */
 interface CrossPlatformSchema {
   $requests: Record<string, { properties?: { method?: { const?: string } } }>;
-  $events: Record<string, { properties?: { id?: { const?: string } } }>;
+  $events: Record<
+    string,
+    { properties?: { id?: { const?: string } }; required?: string[] }
+  >;
 }
 
 /** Global events are the `Event.*` entries; the rest are flow/onboarding view events. */
 const GLOBAL_EVENT_PREFIX = 'Event.';
 
-function schemaMethods(): string[] {
+function loadSchema(): CrossPlatformSchema {
   const schemaPath = resolve(__dirname, '..', '..', 'cross_platform.yaml');
-  const schema = yaml.load(
-    readFileSync(schemaPath, 'utf8'),
-  ) as CrossPlatformSchema;
+  return yaml.load(readFileSync(schemaPath, 'utf8')) as CrossPlatformSchema;
+}
 
-  const methods = Object.values(schema.$requests)
+function schemaMethods(): string[] {
+  const methods = Object.values(loadSchema().$requests)
     .map(request => request.properties?.method?.const)
     .filter((method): method is string => typeof method === 'string');
 
@@ -28,12 +34,7 @@ function schemaMethods(): string[] {
 }
 
 function schemaGlobalEventIds(): string[] {
-  const schemaPath = resolve(__dirname, '..', '..', 'cross_platform.yaml');
-  const schema = yaml.load(
-    readFileSync(schemaPath, 'utf8'),
-  ) as CrossPlatformSchema;
-
-  const ids = Object.entries(schema.$events)
+  const ids = Object.entries(loadSchema().$events)
     .filter(([key]) => key.startsWith(GLOBAL_EVENT_PREFIX))
     .map(([, event]) => event.properties?.id?.const)
     .filter((id): id is string => typeof id === 'string');
@@ -56,6 +57,55 @@ describe('GLOBAL_EVENT_TO_NATIVE_EVENT', () => {
     const ids = Object.values(GLOBAL_EVENT_TO_NATIVE_EVENT);
 
     expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+function schemaEventIds(
+  filter: (event: CrossPlatformSchema['$events'][string]) => boolean = () =>
+    true,
+): string[] {
+  // Strict: an event without a string id would otherwise drop out unnoticed.
+  const ids = Object.entries(loadSchema().$events)
+    .filter(([, event]) => filter(event))
+    .map(([key, event]) => {
+      const id = event.properties?.id?.const;
+      if (typeof id !== 'string') {
+        throw new Error(`$events.${key} has no string properties.id.const`);
+      }
+      return id;
+    });
+
+  return [...new Set(ids)].sort();
+}
+
+describe('NativeEventIdType', () => {
+  // A yaml event no id constant knows is an event the SDKs cannot subscribe to;
+  // a constant the yaml does not know is a stale or mistyped id.
+  it('matches every event in cross_platform.yaml, and no others', () => {
+    const known: readonly NativeEventIdType[] = [
+      ...Object.values(GLOBAL_EVENT_TO_NATIVE_EVENT),
+      ...Object.values(FlowEventId),
+      ...Object.values(OnboardingEventId),
+      FLOW_ASK_LOCALIZATION_EVENT_ID,
+    ];
+
+    expect([...new Set(known)].sort()).toStrictEqual(schemaEventIds());
+  });
+});
+
+describe('host requests', () => {
+  // A new ask with a required event_id must be answered by the SDKs, so it fails here first.
+  it('are exactly the events with a required event_id', () => {
+    const expected = [
+      FlowEventId.DidAskPermission,
+      FlowEventId.ObserverDidInitiatePurchase,
+      FlowEventId.ObserverDidInitiateRestore,
+      FLOW_ASK_LOCALIZATION_EVENT_ID,
+    ].sort();
+
+    expect(
+      schemaEventIds(event => event.required?.includes('event_id') ?? false),
+    ).toStrictEqual(expected);
   });
 });
 
