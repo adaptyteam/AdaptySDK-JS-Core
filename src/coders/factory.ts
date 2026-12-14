@@ -25,6 +25,7 @@ import { AdaptyProfileSubscriptionCommitmentInfoCoder } from './adapty-profile-s
 import { AdaptyProfileCoder } from './adapty-profile';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import { AdaptyPurchaseResultCoder } from './adapty-purchase-result';
+import { AdaptyRefundSaverSettingsCoder } from './adapty-refund-saver-settings';
 import { AdaptyReportTransactionParamsCoder } from './adapty-report-transaction-params';
 import { AdaptyRemoteConfigCoder } from './adapty-remote-config';
 import { AdaptySubscriptionCommitmentInfoCoder } from './adapty-subscription-commitment-info';
@@ -170,6 +171,10 @@ export class CoderFactory {
 
   createPromotedProductCoder(): AdaptyPromotedProductCoder {
     return new AdaptyPromotedProductCoder(this.deps.platform);
+  }
+
+  createRefundSaverSettingsCoder(): AdaptyRefundSaverSettingsCoder {
+    return new AdaptyRefundSaverSettingsCoder(this.deps.platform);
   }
 
   createRemoteConfigCoder(): AdaptyRemoteConfigCoder {

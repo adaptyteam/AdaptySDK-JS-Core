@@ -184,6 +184,26 @@ describe('parseMethodResult', () => {
     );
   });
 
+  it('decodes AdaptyRefundSaverSettings with the real coder', () => {
+    const result = parseMethodResult(
+      factory,
+      JSON.stringify({
+        success: {
+          collecting_refund_data_consent: true,
+          collecting_refund_data_default: false,
+          refund_preference: 'grant_prorated',
+        },
+      }),
+      'AdaptyRefundSaverSettings',
+    );
+
+    expect(result).toEqual({
+      collectingRefundDataConsent: true,
+      appDefaultCollectingRefundDataConsent: false,
+      refundPreference: 'grant_prorated',
+    });
+  });
+
   describe('error branch', () => {
     it('throws an AdaptyError built from the decoded error payload', () => {
       expect.assertions(4);
