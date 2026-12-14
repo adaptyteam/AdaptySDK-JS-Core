@@ -35,6 +35,7 @@ export interface components {
       custom_tags?: components['defs']['AdaptyUI.CustomTagsValues'];
       custom_timers?: components['defs']['AdaptyUI.CustomTimersValues'];
       custom_assets?: components['defs']['AdaptyUI.CustomAssets'];
+      start_payload?: Record<string, unknown>;
       product_purchase_parameters?: components['defs']['AdaptyUI.ProductPurchaseParameters'];
       enable_safe_area_paddings?: boolean;
     };
