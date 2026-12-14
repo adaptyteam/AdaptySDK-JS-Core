@@ -1140,13 +1140,43 @@ export const WebPresentation = Object.freeze({
 export type WebPresentation =
   (typeof WebPresentation)[keyof typeof WebPresentation];
 
+/**
+ * Refund preference sent to the server and returned by it.
+ * Open type: any server-supported string is accepted, including values added after this SDK version.
+ */
 export const RefundPreference = Object.freeze({
   NoPreference: 'no_preference',
   Grant: 'grant',
   Decline: 'decline',
+  GrantProrated: 'grant_prorated',
 });
 export type RefundPreference =
-  (typeof RefundPreference)[keyof typeof RefundPreference];
+  | (typeof RefundPreference)[keyof typeof RefundPreference]
+  | (string & {});
+
+/**
+ * Refund Saver settings of the current user as stored on the Adapty server.
+ * Updates sent from the client reach the server with a delay (up to about 15 minutes).
+ */
+export interface AdaptyRefundSaverSettings {
+  /**
+   * `true` if the user gave the consent, `false` if denied, `undefined` if it was never set.
+   * When `undefined`, Adapty uses {@link AdaptyRefundSaverSettings.appDefaultCollectingRefundDataConsent}.
+   * @readonly
+   */
+  readonly collectingRefundDataConsent?: boolean;
+  /**
+   * The consent value set for the app in the Adapty Dashboard.
+   * Adapty uses it for users whose `collectingRefundDataConsent` is `undefined`.
+   * @readonly
+   */
+  readonly appDefaultCollectingRefundDataConsent: boolean;
+  /**
+   * `no_preference` if it was never set.
+   * @readonly
+   */
+  readonly refundPreference: RefundPreference;
+}
 
 export type AdaptyInstallationStatus =
   | {
