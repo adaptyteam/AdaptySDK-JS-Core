@@ -1161,13 +1161,14 @@ export type WebPresentation =
   (typeof WebPresentation)[keyof typeof WebPresentation];
 
 /**
- * Refund preference sent to the server and returned by it.
+ * Refund preference sent to the server.
  * Open type: any server-supported string is accepted, including values added after this SDK version.
  */
 export const RefundPreference = Object.freeze({
   NoPreference: 'no_preference',
   Grant: 'grant',
   Decline: 'decline',
+  /** Write-only: the server stores it, but returns it as `grant`. */
   GrantProrated: 'grant_prorated',
 });
 export type RefundPreference =
@@ -1192,7 +1193,7 @@ export interface AdaptyRefundSaverSettings {
    */
   readonly appDefaultCollectingRefundDataConsent: boolean;
   /**
-   * `no_preference` if it was never set.
+   * `no_preference` if it was never set. A stored `grant_prorated` is returned as `grant`.
    * @readonly
    */
   readonly refundPreference: RefundPreference;
