@@ -49,6 +49,10 @@ export type {
 
 export type { components } from './types/api';
 
+// Custom elements wire v1 (experimental)
+export type * from './custom-elements/types';
+export { validateSlotSet } from './custom-elements/validate-slot-set';
+
 // UI event mappings
 export * from '@/ui-builder/flow-event-mapping';
 export * from '@/ui-builder/onboarding-event-mapping';

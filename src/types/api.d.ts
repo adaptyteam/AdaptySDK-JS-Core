@@ -100,6 +100,79 @@ export interface components {
       [{ error: components['defs']['AdaptyError'] }, { success: true }]
     >;
 
+    'AdaptyUISubscribeCustomElements.Request': {
+      method: 'adapty_ui_subscribe_custom_elements';
+      view_id: string;
+      subscription_id: string;
+    };
+
+    'AdaptyUISubscribeCustomElements.Response': OneOf<
+      [
+        {
+          error: components['defs']['AdaptyError'];
+        },
+        {
+          success: {
+            subscription_id: string;
+            snapshot: components['defs']['SlotSetV1'];
+          };
+        },
+      ]
+    >;
+
+    'AdaptyUIUnsubscribeCustomElements.Request': {
+      method: 'adapty_ui_unsubscribe_custom_elements';
+      subscription_id: string;
+    };
+
+    'AdaptyUIUnsubscribeCustomElements.Response': OneOf<
+      [{ error: components['defs']['AdaptyError'] }, { success: true }]
+    >;
+
+    'AdaptyUISendCustomElementMessage.Request': {
+      method: 'adapty_ui_send_custom_element_message';
+      view_id: string;
+      epoch: number;
+      handle: string;
+      payload: {
+        [key: string]: components['defs']['SlotJSON'];
+      };
+    };
+
+    'AdaptyUISendCustomElementMessage.Response': OneOf<
+      [
+        {
+          error: components['defs']['AdaptyError'];
+        },
+        {
+          success: {
+            status: components['defs']['SlotSendResult'];
+          };
+        },
+      ]
+    >;
+
+    'AdaptyUISurrenderCustomElement.Request': {
+      method: 'adapty_ui_surrender_custom_element';
+      view_id: string;
+      epoch: number;
+      handle: string;
+      reason: components['defs']['SlotFailure'];
+    };
+
+    'AdaptyUISurrenderCustomElement.Response': OneOf<
+      [
+        {
+          error: components['defs']['AdaptyError'];
+        },
+        {
+          success: {
+            applied: boolean;
+          };
+        },
+      ]
+    >;
+
     'AdaptyUIPresentOnboardingView.Request': {
       method: 'adapty_ui_present_onboarding_view';
       id: string;
@@ -589,6 +662,12 @@ export interface components {
       view: components['defs']['AdaptyUI.FlowView'];
       name: string;
       params: Record<string, unknown>;
+    };
+
+    'FlowViewEvent.CustomElementsChanged': {
+      id: 'flow_view_custom_elements_changed';
+      subscription_id: string;
+      snapshot: components['defs']['SlotSetV1'];
     };
 
     'Event.DidLoadLatestProfile': {
@@ -1337,6 +1416,85 @@ export interface components {
       value: string;
       label: string;
     };
+
+    SlotSetV1: {
+      view_id: string;
+      epoch: number | null;
+      version: number;
+      slots: components['defs']['SlotRecordV1'][];
+    };
+
+    SlotRecordV1: {
+      handle: string;
+      custom_type: string;
+      custom_id: string;
+      content_version: number;
+      context: components['defs']['SlotContextV1'];
+      offer: components['defs']['SlotOfferV1'] | null;
+      visibility: components['defs']['SlotVisibilityV1'];
+    };
+
+    SlotContextV1: {
+      payload: string | null;
+      strings: {
+        [key: string]: string | null;
+      };
+      bindings: {
+        [key: string]: components['defs']['SlotJSON'];
+      };
+      assets: {
+        [key: string]: components['defs']['SlotAssetV1'];
+      };
+      is_enabled: boolean;
+    };
+
+    SlotOfferV1: {
+      token: number;
+      kind: 'bootstrap' | 'bounded' | 'unbounded';
+      max_width: number | null;
+      proposed_height?: number | null;
+      width_source: 'parent' | 'content' | 'unknown';
+      height_policy: 'content_advisory';
+      direction: 'ltr' | 'rtl';
+    };
+
+    SlotAssetV1: OneOf<
+      [
+        { type: 'color'; value: string },
+        { type: 'image'; url: string },
+        { type: 'unsupported' },
+        null,
+      ]
+    >;
+
+    SlotVisibilityV1: {
+      visible: boolean;
+      interactive: boolean;
+    };
+
+    SlotSendResult:
+      | 'accepted'
+      | 'detached'
+      | 'disabled'
+      | 'unavailable'
+      | 'invalid'
+      | 'timed_out'
+      | 'queue_full';
+
+    SlotFailure:
+      | 'unsupported_content'
+      | 'renderer_failed'
+      | 'renderer_unavailable';
+
+    SlotJSON:
+      | null
+      | boolean
+      | number
+      | string
+      | components['defs']['SlotJSON'][]
+      | {
+          [key: string]: components['defs']['SlotJSON'];
+        };
   };
   assets: {
     Color: {

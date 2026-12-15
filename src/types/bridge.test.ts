@@ -4,7 +4,11 @@ import yaml from 'js-yaml';
 import { MethodNames, GLOBAL_EVENT_TO_NATIVE_EVENT } from './bridge';
 import { FlowEventId, FLOW_ASK_LOCALIZATION_EVENT_ID } from './flow-events';
 import { OnboardingEventId } from './onboarding-events';
-import type { NativeEventIdType } from './native-events';
+import {
+  FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID,
+  type NativeEventIdType,
+} from './native-events';
+import { HANDLER_TO_NATIVE_EVENT } from '@/ui-builder/flow-event-mapping';
 
 /**
  * Only the slice of cross_platform.yaml this test reads.
@@ -87,9 +91,76 @@ describe('NativeEventIdType', () => {
       ...Object.values(FlowEventId),
       ...Object.values(OnboardingEventId),
       FLOW_ASK_LOCALIZATION_EVENT_ID,
+      FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID,
     ];
 
     expect([...new Set(known)].sort()).toStrictEqual(schemaEventIds());
+  });
+});
+
+describe('custom elements wire v1 (experimental)', () => {
+  const methods = [
+    'adapty_ui_subscribe_custom_elements',
+    'adapty_ui_unsubscribe_custom_elements',
+    'adapty_ui_send_custom_element_message',
+    'adapty_ui_surrender_custom_element',
+  ];
+
+  it('registers the four methods in MethodNames and the schema', () => {
+    expect(MethodNames).toEqual(expect.arrayContaining(methods));
+    expect(schemaMethods()).toEqual(expect.arrayContaining(methods));
+  });
+
+  it('registers the slot event in the schema', () => {
+    expect(FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID).toBe(
+      'flow_view_custom_elements_changed',
+    );
+    expect(schemaEventIds()).toContain(FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID);
+  });
+
+  it('keeps the slot event out of the public flow callbacks', () => {
+    const publicIds: readonly string[] = [
+      ...Object.values(FlowEventId),
+      ...Object.values(HANDLER_TO_NATIVE_EVENT),
+      ...Object.values(GLOBAL_EVENT_TO_NATIVE_EVENT),
+    ];
+    expect(publicIds).not.toContain(FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID);
+  });
+
+  it('marks every custom element entry as experimental', () => {
+    const schema = yaml.load(
+      readFileSync(
+        resolve(__dirname, '..', '..', 'cross_platform.yaml'),
+        'utf8',
+      ),
+    ) as Record<string, Record<string, Record<string, unknown>>>;
+    const entries = [
+      'AdaptyUISubscribeCustomElements.Request',
+      'AdaptyUISubscribeCustomElements.Response',
+      'AdaptyUIUnsubscribeCustomElements.Request',
+      'AdaptyUIUnsubscribeCustomElements.Response',
+      'AdaptyUISendCustomElementMessage.Request',
+      'AdaptyUISendCustomElementMessage.Response',
+      'AdaptyUISurrenderCustomElement.Request',
+      'AdaptyUISurrenderCustomElement.Response',
+    ].map(key => schema['$requests']?.[key]);
+    entries.push(schema['$events']?.['FlowViewEvent.CustomElementsChanged']);
+    for (const def of [
+      'SlotSetV1',
+      'SlotRecordV1',
+      'SlotContextV1',
+      'SlotOfferV1',
+      'SlotAssetV1',
+      'SlotVisibilityV1',
+      'SlotSendResult',
+      'SlotFailure',
+      'SlotJSON',
+    ]) {
+      entries.push(schema['$defs']?.[def]);
+    }
+    for (const entry of entries) {
+      expect(entry).toHaveProperty('x-experimental', true);
+    }
   });
 });
 

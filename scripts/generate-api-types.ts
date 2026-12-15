@@ -196,6 +196,8 @@ function resolvePrimitive(type: string | undefined): string {
       return 'boolean';
     case 'bool':
       return 'boolean';
+    case 'null':
+      return 'null';
     default:
       return 'unknown';
   }
@@ -211,6 +213,7 @@ function isPrimitiveOneOf(variants: SchemaNode[]): boolean {
     if (v.type === 'number' && !v.properties && !v.oneOf) return true;
     if (v.type === 'integer' && !v.properties && !v.oneOf) return true;
     if (v.type === 'boolean' && !v.properties && !v.oneOf) return true;
+    if (v.type === 'null') return true;
     if (v.enum) return true;
     // A branch that only narrows the parent `type: string` with a regex,
     // e.g. `- pattern: "^storekit_-?[0-9]+$"`. TS cannot express the pattern,
