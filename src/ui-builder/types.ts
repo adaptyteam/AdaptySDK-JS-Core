@@ -504,6 +504,15 @@ export interface CreateFlowViewParamsInput {
 
   customAssets?: Record<string, AdaptyCustomAsset>;
 
+  /**
+   * Data delivered to the flow script as `SDKEnv.startPayload` when the flow
+   * starts, e.g. `{ userName: 'Ann' }`.
+   *
+   * @remarks
+   * Must be a JSON-serializable plain object without cycles.
+   */
+  startPayload?: Record<string, unknown>;
+
   productPurchaseParams?: ProductPurchaseParams;
 
   android?: {

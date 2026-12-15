@@ -456,4 +456,52 @@ describe('AdaptyUICreateFlowViewParamsCoder', () => {
 
     expect(result).toStrictEqual(localizationDefaults);
   });
+
+  it('should encode startPayload as start_payload', () => {
+    const startPayload = { userName: 'Ann', visits: 3, tags: ['a'] };
+
+    const result = coder.encode({ preferredLocales: [], startPayload });
+
+    expect(result).toStrictEqual({
+      ...localizationDefaults,
+      start_payload: { userName: 'Ann', visits: 3, tags: ['a'] },
+    });
+  });
+
+  it('should omit start_payload when startPayload is undefined', () => {
+    expect(coder.encode({ preferredLocales: [] })).not.toHaveProperty(
+      'start_payload',
+    );
+  });
+
+  it('should omit start_payload when startPayload is explicitly undefined', () => {
+    expect(
+      coder.encode({ preferredLocales: [], startPayload: undefined }),
+    ).not.toHaveProperty('start_payload');
+  });
+
+  it.each([
+    ['null', null],
+    ['an array', []],
+    ['a string', 'x'],
+    ['a function', () => {}],
+  ])(
+    'should throw encodingFailed for %s startPayload',
+    (_name, startPayload) => {
+      let error: unknown;
+      try {
+        coder.encode({
+          preferredLocales: [],
+          startPayload,
+        } as unknown as CreateFlowViewParamsInput);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(AdaptyError);
+      expect((error as AdaptyError).adaptyCode).toBe(
+        ErrorCodeName.encodingFailed,
+      );
+      expect((error as AdaptyError).message).toContain('startPayload');
+    },
+  );
 });

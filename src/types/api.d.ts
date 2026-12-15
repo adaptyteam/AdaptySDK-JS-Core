@@ -35,6 +35,7 @@ export interface components {
       custom_tags?: components['defs']['AdaptyUI.CustomTagsValues'];
       custom_timers?: components['defs']['AdaptyUI.CustomTimersValues'];
       custom_assets?: components['defs']['AdaptyUI.CustomAssets'];
+      start_payload?: Record<string, unknown>;
       product_purchase_parameters?: components['defs']['AdaptyUI.ProductPurchaseParameters'];
       enable_safe_area_paddings?: boolean;
     };
@@ -245,6 +246,17 @@ export interface components {
       [
         { error: components['defs']['AdaptyError'] },
         { success: components['defs']['AdaptyProfile'] },
+      ]
+    >;
+
+    'GetServerRefundSaverSettings.Request': {
+      method: 'get_server_refund_saver_settings';
+    };
+
+    'GetServerRefundSaverSettings.Response': OneOf<
+      [
+        { error: components['defs']['AdaptyError'] },
+        { success: components['defs']['AdaptyRefundSaverSettings'] },
       ]
     >;
 
@@ -1051,9 +1063,16 @@ export interface components {
       non_subscriptions?: {
         [key: string]: components['defs']['AdaptyProfile.NonSubscription'][];
       };
+      virtual_currencies?: {
+        [key: string]: components['defs']['AdaptyVirtualCurrencyBalance'];
+      };
       timestamp: number;
       is_test_user: boolean;
       applied_attribution_sources?: string[];
+    };
+
+    AdaptyVirtualCurrencyBalance: {
+      available: number;
     };
 
     'AdaptyProfile.AccessLevel': {
@@ -1293,7 +1312,18 @@ export interface components {
         | 'with_time_proration';
     };
 
-    AdaptyRefundPreference: 'no_preference' | 'grant' | 'decline';
+    AdaptyRefundPreference:
+      | 'no_preference'
+      | 'grant'
+      | 'decline'
+      | 'grant_prorated'
+      | (string & {});
+
+    AdaptyRefundSaverSettings: {
+      collecting_refund_data_consent?: boolean;
+      collecting_refund_data_default: boolean;
+      refund_preference: components['defs']['AdaptyRefundPreference'];
+    };
 
     'AdaptyUI.OnboardingMeta': {
       onboarding_id: string;

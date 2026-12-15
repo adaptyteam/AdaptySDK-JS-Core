@@ -7,6 +7,7 @@ import { HashmapCoder } from './hashmap';
 import { AdaptySubscriptionCoder } from './adapty-subscription';
 import { AdaptyNonSubscriptionCoder } from './adapty-non-subscription';
 import { ArrayCoder } from './array';
+import { AdaptyVirtualCurrencyBalanceCoder } from './adapty-virtual-currency-balance';
 
 type Model = AdaptyProfile;
 const mocks: Omit<
@@ -72,6 +73,7 @@ const mocks: Omit<
       },
     },
     profile_id: '69a4be0c-7ee2-4669-b637-814a60494346',
+    virtual_currencies: { coins: { available: 120 }, gems: { available: 0 } },
   },
   {
     non_subscriptions: {
@@ -203,6 +205,10 @@ function toModel(mock: (typeof mocks)[number]): Model {
     ),
   );
 
+  const _balances = new HashmapCoder(
+    new AdaptyVirtualCurrencyBalanceCoder(new DefaultPlatformAdapter()),
+  );
+
   return {
     ...(mock.paid_access_levels && {
       accessLevels: _levels.decode(mock.paid_access_levels),
@@ -212,6 +218,9 @@ function toModel(mock: (typeof mocks)[number]): Model {
     }),
     ...(mock.non_subscriptions && {
       nonSubscriptions: _nonsubs.decode(mock.non_subscriptions),
+    }),
+    ...(mock.virtual_currencies && {
+      virtualCurrencies: _balances.decode(mock.virtual_currencies),
     }),
     ...(mock.applied_attribution_sources && {
       appliedExternalAttributionProviders: mock.applied_attribution_sources,
@@ -240,5 +249,41 @@ describe('AdaptyProfileCoder', () => {
     const encoded = coder.encode(decoded);
 
     expect(encoded).toStrictEqual(mock);
+  });
+
+  it('decodes virtual currency balances', () => {
+    const decoded = coder.decode(mocks[0] as any);
+
+    expect(decoded.virtualCurrencies).toEqual({
+      coins: { available: 120 },
+      gems: { available: 0 },
+    });
+  });
+
+  it('leaves virtualCurrencies undefined when the key is absent', () => {
+    const decoded = coder.decode(mocks[1] as any);
+
+    expect(decoded.virtualCurrencies).toBeUndefined();
+    expect('virtualCurrencies' in decoded).toBe(false);
+  });
+
+  it('keeps virtual currency balances on encode', () => {
+    const encoded = coder.encode(coder.decode(mocks[0] as any));
+
+    expect(encoded.virtual_currencies).toEqual({
+      coins: { available: 120 },
+      gems: { available: 0 },
+    });
+  });
+
+  it('omits virtual_currencies when virtualCurrencies is undefined', () => {
+    const profile = coder.decode(mocks[0] as any);
+    let encoded: ReturnType<AdaptyProfileCoder['encode']> | undefined;
+
+    expect(() => {
+      encoded = coder.encode({ ...profile, virtualCurrencies: undefined });
+    }).not.toThrow();
+    expect(encoded).toBeDefined();
+    expect('virtual_currencies' in (encoded as object)).toBe(false);
   });
 });

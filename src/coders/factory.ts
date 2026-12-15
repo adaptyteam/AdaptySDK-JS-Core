@@ -25,6 +25,7 @@ import { AdaptyProfileSubscriptionCommitmentInfoCoder } from './adapty-profile-s
 import { AdaptyProfileCoder } from './adapty-profile';
 import { AdaptyPurchaseParamsCoder } from './adapty-purchase-params';
 import { AdaptyPurchaseResultCoder } from './adapty-purchase-result';
+import { AdaptyRefundSaverSettingsCoder } from './adapty-refund-saver-settings';
 import { AdaptyReportTransactionParamsCoder } from './adapty-report-transaction-params';
 import { AdaptyRemoteConfigCoder } from './adapty-remote-config';
 import { AdaptySubscriptionCommitmentInfoCoder } from './adapty-subscription-commitment-info';
@@ -41,6 +42,7 @@ import { AdaptyUiMediaCacheCoder } from './adapty-ui-media-cache';
 import { AdaptyUiOnboardingMetaCoder } from './adapty-ui-onboarding-meta';
 import { AdaptyUiOnboardingStateParamsCoder } from './adapty-ui-onboarding-state-params';
 import { AdaptyUiOnboardingStateUpdatedActionCoder } from './adapty-ui-onboarding-state-updated-action';
+import { AdaptyVirtualCurrencyBalanceCoder } from './adapty-virtual-currency-balance';
 import { ArrayCoder } from './array';
 import { BridgeErrorCoder } from './bridge-error';
 import { DateCoder } from './date';
@@ -172,6 +174,10 @@ export class CoderFactory {
     return new AdaptyPromotedProductCoder(this.deps.platform);
   }
 
+  createRefundSaverSettingsCoder(): AdaptyRefundSaverSettingsCoder {
+    return new AdaptyRefundSaverSettingsCoder(this.deps.platform);
+  }
+
   createRemoteConfigCoder(): AdaptyRemoteConfigCoder {
     return new AdaptyRemoteConfigCoder(this.deps.platform);
   }
@@ -234,6 +240,10 @@ export class CoderFactory {
 
   createUiOnboardingStateUpdatedActionCoder(): AdaptyUiOnboardingStateUpdatedActionCoder {
     return new AdaptyUiOnboardingStateUpdatedActionCoder(this.deps.platform);
+  }
+
+  createVirtualCurrencyBalanceCoder(): AdaptyVirtualCurrencyBalanceCoder {
+    return new AdaptyVirtualCurrencyBalanceCoder(this.deps.platform);
   }
 
   createBridgeErrorCoder(): BridgeErrorCoder {
