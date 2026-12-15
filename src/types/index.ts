@@ -439,7 +439,8 @@ export interface AdaptyProfile {
  */
 export interface AdaptyVirtualCurrencyBalance {
   /**
-   * The amount of currency available.
+   * The amount of currency available: a non-negative integer,
+   * at most 2147483647 (2^31 − 1).
    * @readonly
    */
   readonly available: number;
