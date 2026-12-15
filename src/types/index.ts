@@ -427,7 +427,7 @@ export interface AdaptyProfile {
 
   /**
    * Virtual currency balances keyed by the currency code set in the Adapty Dashboard.
-   * `undefined` when the server returns no balances.
+   * `undefined` when the server returns no balances; do not treat it as zero balances.
    * @readonly
    */
   readonly virtualCurrencies?: Record<string, AdaptyVirtualCurrencyBalance>;
