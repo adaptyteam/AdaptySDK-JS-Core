@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CoderFactory } from '@/coders/factory';
 import {
   parseFlowEvent,
@@ -333,5 +335,24 @@ describe('parseFlowLocalizationEvent', () => {
 
   it('is skipped by parseFlowEvent, since it carries no view', () => {
     expect(parseFlowEvent(factory, JSON.stringify(raw))).toBeNull();
+  });
+});
+
+describe('parseFlowEvent — custom elements slot event', () => {
+  // Wrapper-internal and view-less: generic flow listeners must not throw on it.
+  it('skips flow_view_custom_elements_changed', () => {
+    const fixture = readFileSync(
+      resolve(
+        __dirname,
+        '..',
+        '..',
+        'fixtures',
+        'custom-elements-v1',
+        'event-first-offer.json',
+      ),
+      'utf8',
+    );
+
+    expect(parseFlowEvent(factory, fixture)).toBeNull();
   });
 });

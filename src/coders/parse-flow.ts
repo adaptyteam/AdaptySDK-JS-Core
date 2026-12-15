@@ -17,6 +17,7 @@ import {
   type ParsedFlowEvent,
   type FlowUserAction,
 } from '@/types/flow-events';
+import { FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID } from '@/types/native-events';
 
 // Re-export types for convenience
 export {
@@ -118,10 +119,12 @@ export function parseFlowEvent(
   const obj = parseEventJson(input);
 
   const eventId = obj['id'] as string | undefined;
-  // The localization ask has no view: see parseFlowLocalizationEvent.
+  // View-less events: the localization ask (see parseFlowLocalizationEvent)
+  // and the wrapper-internal custom elements slot set.
   if (
     !eventId?.startsWith('flow_view_') ||
-    eventId === FLOW_ASK_LOCALIZATION_EVENT_ID
+    eventId === FLOW_ASK_LOCALIZATION_EVENT_ID ||
+    eventId === FLOW_CUSTOM_ELEMENTS_CHANGED_EVENT_ID
   ) {
     return null;
   }
