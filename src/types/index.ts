@@ -1176,7 +1176,7 @@ export type RefundPreference =
 
 /**
  * Refund Saver settings of the current user as stored on the Adapty server.
- * Updates sent from the client reach the server with a delay (up to about 15 minutes).
+ * Updates sent from the client are stored on the server at least 15 minutes after they are sent.
  */
 export interface AdaptyRefundSaverSettings {
   /**
