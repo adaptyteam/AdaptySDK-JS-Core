@@ -268,3 +268,17 @@ describe('generated wire types', () => {
     ]).toHaveLength(7);
   });
 });
+
+describe('SlotContextV1.strings semantics', () => {
+  const yaml = readFileSync(resolve(ROOT, 'cross_platform.yaml'), 'utf8');
+  const block = yaml.slice(yaml.indexOf('  SlotContextV1:'));
+  const stringsDescription =
+    /strings:\s*\n\s*type: object\s*\n\s*description: "([^"]*)"/.exec(
+      block,
+    )?.[1];
+
+  it('documents unresolved declared strings as empty and null as undeclared only', () => {
+    expect(stringsDescription).toMatch(/unresolved.*empty string/i);
+    expect(stringsDescription).toMatch(/null.*not declared/i);
+  });
+});
