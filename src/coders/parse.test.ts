@@ -157,6 +157,10 @@ describe('parseMethodResult', () => {
         type: 'AdaptyUiOnboardingStateUpdatedAction',
         method: 'createUiOnboardingStateUpdatedActionCoder',
       },
+      {
+        type: 'AdaptyRefundSaverSettings',
+        method: 'createRefundSaverSettingsCoder',
+      },
       { type: 'BridgeError', method: 'createBridgeErrorCoder' },
       {
         type: 'Array<AdaptyPaywallProduct>',
@@ -182,6 +186,26 @@ describe('parseMethodResult', () => {
         expect(result).toBe(sentinel);
       },
     );
+  });
+
+  it('decodes AdaptyRefundSaverSettings with the real coder', () => {
+    const result = parseMethodResult(
+      factory,
+      JSON.stringify({
+        success: {
+          collecting_refund_data_consent: true,
+          collecting_refund_data_default: false,
+          refund_preference: 'grant_prorated',
+        },
+      }),
+      'AdaptyRefundSaverSettings',
+    );
+
+    expect(result).toEqual({
+      collectingRefundDataConsent: true,
+      appDefaultCollectingRefundDataConsent: false,
+      refundPreference: 'grant_prorated',
+    });
   });
 
   describe('error branch', () => {

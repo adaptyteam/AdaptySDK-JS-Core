@@ -12,6 +12,7 @@ const AdaptyTypes = [
   'AdaptyPaywallProduct',
   'AdaptyPromotedProduct',
   'AdaptyOnboarding',
+  'AdaptyRefundSaverSettings',
   'AdaptyRemoteConfig',
   'AdaptyInstallationStatus',
   'AdaptyInstallationDetails',
@@ -145,6 +146,8 @@ function getCoder(
       return factory.createPaywallProductCoder();
     case 'AdaptyPromotedProduct':
       return factory.createPromotedProductCoder();
+    case 'AdaptyRefundSaverSettings':
+      return factory.createRefundSaverSettingsCoder();
     case 'AdaptyRemoteConfig':
       return factory.createRemoteConfigCoder();
     case 'AdaptyOnboarding':

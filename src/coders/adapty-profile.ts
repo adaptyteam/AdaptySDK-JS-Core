@@ -7,6 +7,7 @@ import { AdaptyNonSubscriptionCoder } from './adapty-non-subscription';
 import { AdaptySubscriptionCoder } from './adapty-subscription';
 import { HashmapCoder } from './hashmap';
 import { ArrayCoder } from './array';
+import { AdaptyVirtualCurrencyBalanceCoder } from './adapty-virtual-currency-balance';
 
 type Model = AdaptyProfile;
 type Serializable = Def['AdaptyProfile'];
@@ -52,6 +53,14 @@ export class AdaptyProfileCoder extends SimpleCoder<Model, Serializable> {
       required: false,
       type: 'object',
       converter: new HashmapCoder(new AdaptySubscriptionCoder(this.platform)),
+    },
+    virtualCurrencies: {
+      key: 'virtual_currencies',
+      required: false,
+      type: 'object',
+      converter: new HashmapCoder(
+        new AdaptyVirtualCurrencyBalanceCoder(this.platform),
+      ),
     },
   };
 }

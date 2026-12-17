@@ -31,6 +31,7 @@ export const MethodNames = [
   'get_profile',
   'get_log_level',
   'get_sdk_version',
+  'get_server_refund_saver_settings',
   'identify',
   'log_show_flow',
   'logout',

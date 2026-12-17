@@ -41,6 +41,7 @@ export * from './types/error';
 export * from './types/bridge';
 export * from './types/flow-events';
 export * from './types/onboarding-events';
+export * from './types/native-events';
 export type {
   AdaptyFlowMessage,
   AdaptyFlowMessageValue,
