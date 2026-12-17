@@ -439,8 +439,7 @@ export interface AdaptyProfile {
  */
 export interface AdaptyVirtualCurrencyBalance {
   /**
-   * The amount of currency available: a non-negative integer,
-   * at most 2147483647 (2^31 − 1).
+   * The amount of currency available: a non-negative integer.
    * @readonly
    */
   readonly available: number;
@@ -1161,13 +1160,14 @@ export type WebPresentation =
   (typeof WebPresentation)[keyof typeof WebPresentation];
 
 /**
- * Refund preference sent to the server and returned by it.
+ * Refund preference sent to the server.
  * Open type: any server-supported string is accepted, including values added after this SDK version.
  */
 export const RefundPreference = Object.freeze({
   NoPreference: 'no_preference',
   Grant: 'grant',
   Decline: 'decline',
+  /** Write-only: the server stores it, but returns it as `grant`. */
   GrantProrated: 'grant_prorated',
 });
 export type RefundPreference =
@@ -1176,7 +1176,7 @@ export type RefundPreference =
 
 /**
  * Refund Saver settings of the current user as stored on the Adapty server.
- * Updates sent from the client reach the server with a delay (up to about 15 minutes).
+ * Updates sent from the client are stored on the server at least 15 minutes after they are sent.
  */
 export interface AdaptyRefundSaverSettings {
   /**
@@ -1192,7 +1192,7 @@ export interface AdaptyRefundSaverSettings {
    */
   readonly appDefaultCollectingRefundDataConsent: boolean;
   /**
-   * `no_preference` if it was never set.
+   * `no_preference` if it was never set. A stored `grant_prorated` is returned as `grant`.
    * @readonly
    */
   readonly refundPreference: RefundPreference;
