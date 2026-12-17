@@ -280,6 +280,7 @@ describe('SlotContextV1.strings semantics', () => {
   it('documents unresolved declared strings as empty and null as undeclared only', () => {
     expect(stringsDescription).toMatch(/unresolved.*empty string/i);
     expect(stringsDescription).toMatch(/null.*not declared/i);
+    expect(stringsDescription).toMatch(/reserved.*native does not send/i);
   });
 
   it('SlotSetV1 states that a forgotten view restarts at null and the first reply is the baseline', () => {

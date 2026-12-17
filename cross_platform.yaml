@@ -2435,7 +2435,7 @@ $defs:
           - { type: "null" }
       strings:
         type: object
-        description: "Localized strings, tags substituted. A declared string that is unresolved is the empty string (as native resolvers return); null only for a key that is not declared"
+        description: "Localized strings, tags substituted. A declared string that is unresolved is the empty string (as native resolvers return); null only for a key that is not declared (null is reserved for that case; native does not send it today)"
         additionalProperties:
           anyOf:
             - { type: string }
