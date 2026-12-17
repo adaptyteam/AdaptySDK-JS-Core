@@ -2367,9 +2367,12 @@ $defs:
     description: >-
       All active slots of one embedded view, ordered by (epoch, version): a newer epoch
       supersedes an older one regardless of version. epoch null is only the pre-host state
-      (subscribe before any host) and orders below every integer epoch; once a host has
-      existed the session never returns to null. A closed host with no replacement
-      publishes slots [] under its own epoch with a bumped version
+      (subscribe before any host) and orders below every integer epoch. A closed host with
+      no replacement publishes slots [] under its own epoch with a bumped version while
+      observed; a view whose host closed unobserved is forgotten and restarts at null for
+      a later subscription. The first reply of a new subscription is the baseline: a null
+      reply clears the set a consumer kept from an earlier subscription, unless an event
+      of the new subscription was already applied
     required: [view_id, epoch, version, slots]
     properties:
       view_id: { type: string, description: "View Id" }

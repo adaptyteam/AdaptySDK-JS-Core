@@ -281,4 +281,12 @@ describe('SlotContextV1.strings semantics', () => {
     expect(stringsDescription).toMatch(/unresolved.*empty string/i);
     expect(stringsDescription).toMatch(/null.*not declared/i);
   });
+
+  it('SlotSetV1 states that a forgotten view restarts at null and the first reply is the baseline', () => {
+    const start = yaml.indexOf('  SlotSetV1:');
+    const text = yaml.slice(start, yaml.indexOf('required: [view_id', start));
+    expect(text).not.toMatch(/never returns to null/);
+    expect(text).toMatch(/forgotten.*restarts at null/s);
+    expect(text).toMatch(/first reply.*baseline/s);
+  });
 });
