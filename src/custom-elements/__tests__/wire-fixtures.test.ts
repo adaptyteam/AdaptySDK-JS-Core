@@ -272,6 +272,21 @@ describe('createWireValidator', () => {
     );
   });
 
+  it('an additive slots field in the reply of another method is not a list', () => {
+    expect(
+      validator.validate({
+        request: { method: 'get_server_refund_saver_settings' },
+        response: {
+          success: {
+            collecting_refund_data_default: true,
+            refund_preference: 'no_preference',
+            slots: [{ handle: 'h1' }, { handle: 'h1' }],
+          },
+        },
+      }),
+    ).toStrictEqual([]);
+  });
+
   it('validates a single definition by name', () => {
     expect(
       validator.validateDef('SlotOfferV1', {

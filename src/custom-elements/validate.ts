@@ -43,6 +43,9 @@ const EXTRA_KEYWORDS = [
   'example',
 ];
 
+// The only request whose reply is a slot set.
+const LIST_REQUEST = 'AdaptyUIGetCustomElements.Request';
+
 export function createWireValidator(yamlSource: string): WireValidator {
   const document = yaml.load(yamlSource) as SchemaDocument;
   if (typeof document.$id !== 'string') {
@@ -78,7 +81,7 @@ export function createWireValidator(yamlSource: string): WireValidator {
     return [
       ...check(`$requests/${requestKey}`, request, 'request'),
       ...check(`$requests/${responseKey}`, response, 'response'),
-      ...(isObject(success) && 'slots' in success
+      ...(requestKey === LIST_REQUEST && isObject(success)
         ? validateSlotSet(success, 'response/success')
         : []),
     ];
