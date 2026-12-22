@@ -17,8 +17,7 @@ export const MethodNames = [
   'adapty_ui_show_dialog',
   'adapty_ui_send_app_message',
   // Custom elements wire v1, experimental
-  'adapty_ui_subscribe_custom_elements',
-  'adapty_ui_unsubscribe_custom_elements',
+  'adapty_ui_get_custom_elements',
   'adapty_ui_send_custom_element_message',
   'adapty_ui_surrender_custom_element',
   'adapty_ui_create_onboarding_view',

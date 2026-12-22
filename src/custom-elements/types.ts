@@ -9,12 +9,9 @@ export type SlotAssetV1 = Def['SlotAssetV1'];
 export type SlotJSON = Def['SlotJSON'];
 export type CustomElementsChangedEvent =
   Event['FlowViewEvent.CustomElementsChanged'];
-export type SubscribeCustomElementsRequest =
-  Req['AdaptyUISubscribeCustomElements.Request'];
-export type SubscribeCustomElementsResponse =
-  Req['AdaptyUISubscribeCustomElements.Response'];
-export type UnsubscribeCustomElementsRequest =
-  Req['AdaptyUIUnsubscribeCustomElements.Request'];
+export type GetCustomElementsRequest = Req['AdaptyUIGetCustomElements.Request'];
+export type GetCustomElementsResponse =
+  Req['AdaptyUIGetCustomElements.Response'];
 export type SendCustomElementMessageRequest =
   Req['AdaptyUISendCustomElementMessage.Request'];
 export type SendCustomElementMessageResponse =

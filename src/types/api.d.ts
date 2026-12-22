@@ -100,39 +100,20 @@ export interface components {
       [{ error: components['defs']['AdaptyError'] }, { success: true }]
     >;
 
-    'AdaptyUISubscribeCustomElements.Request': {
-      method: 'adapty_ui_subscribe_custom_elements';
+    'AdaptyUIGetCustomElements.Request': {
+      method: 'adapty_ui_get_custom_elements';
       view_id: string;
-      subscription_id: string;
     };
 
-    'AdaptyUISubscribeCustomElements.Response': OneOf<
+    'AdaptyUIGetCustomElements.Response': OneOf<
       [
-        {
-          error: components['defs']['AdaptyError'];
-        },
-        {
-          success: {
-            subscription_id: string;
-            snapshot: components['defs']['SlotSetV1'];
-          };
-        },
+        { error: components['defs']['AdaptyError'] },
+        { success: components['defs']['SlotSetV1'] },
       ]
-    >;
-
-    'AdaptyUIUnsubscribeCustomElements.Request': {
-      method: 'adapty_ui_unsubscribe_custom_elements';
-      subscription_id: string;
-    };
-
-    'AdaptyUIUnsubscribeCustomElements.Response': OneOf<
-      [{ error: components['defs']['AdaptyError'] }, { success: true }]
     >;
 
     'AdaptyUISendCustomElementMessage.Request': {
       method: 'adapty_ui_send_custom_element_message';
-      view_id: string;
-      epoch: number;
       handle: string;
       payload: {
         [key: string]: components['defs']['SlotJSON'];
@@ -145,8 +126,6 @@ export interface components {
 
     'AdaptyUISurrenderCustomElement.Request': {
       method: 'adapty_ui_surrender_custom_element';
-      view_id: string;
-      epoch: number;
       handle: string;
     };
 
@@ -647,7 +626,6 @@ export interface components {
 
     'FlowViewEvent.CustomElementsChanged': {
       id: 'flow_view_custom_elements_changed';
-      subscription_id: string;
       snapshot: components['defs']['SlotSetV1'];
     };
 
@@ -1400,7 +1378,6 @@ export interface components {
 
     SlotSetV1: {
       view_id: string;
-      epoch: number | null;
       version: number;
       slots: components['defs']['SlotRecordV1'][];
     };

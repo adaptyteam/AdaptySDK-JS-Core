@@ -100,13 +100,12 @@ describe('NativeEventIdType', () => {
 
 describe('custom elements wire v1 (experimental)', () => {
   const methods = [
-    'adapty_ui_subscribe_custom_elements',
-    'adapty_ui_unsubscribe_custom_elements',
+    'adapty_ui_get_custom_elements',
     'adapty_ui_send_custom_element_message',
     'adapty_ui_surrender_custom_element',
   ];
 
-  it('registers the four methods in MethodNames and the schema', () => {
+  it('registers the three methods in MethodNames and the schema', () => {
     expect(MethodNames).toEqual(expect.arrayContaining(methods));
     expect(schemaMethods()).toEqual(expect.arrayContaining(methods));
   });
@@ -135,10 +134,8 @@ describe('custom elements wire v1 (experimental)', () => {
       ),
     ) as Record<string, Record<string, Record<string, unknown>>>;
     const entries = [
-      'AdaptyUISubscribeCustomElements.Request',
-      'AdaptyUISubscribeCustomElements.Response',
-      'AdaptyUIUnsubscribeCustomElements.Request',
-      'AdaptyUIUnsubscribeCustomElements.Response',
+      'AdaptyUIGetCustomElements.Request',
+      'AdaptyUIGetCustomElements.Response',
       'AdaptyUISendCustomElementMessage.Request',
       'AdaptyUISendCustomElementMessage.Response',
       'AdaptyUISurrenderCustomElement.Request',

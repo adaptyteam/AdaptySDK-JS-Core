@@ -11,9 +11,10 @@ const MANIFEST = 'MANIFEST.sha256';
 
 // The set later native and RN tasks load by name.
 const EXPECTED_FIXTURES = [
-  'subscribe-no-host.json',
+  'get-empty.json',
+  'get-list.json',
   'event-first-offer.json',
-  'event-epoch-replaced.json',
+  'event-host-replaced.json',
   'event-offer-null.json',
   'event-offer-unlimited.json',
   'event-nulls-and-unsupported.json',
@@ -24,7 +25,6 @@ const EXPECTED_FIXTURES = [
   'send-accepted.json',
   'send-rejected.json',
   'surrender.json',
-  'unsubscribe.json',
 ];
 
 // Each invalid fixture must fail on the rule it was written for.
@@ -139,18 +139,24 @@ describe('custom elements wire v1 fixtures', () => {
     );
   });
 
-  it('a surrender carries only the slot key and replies true', () => {
-    const fixture = asObject(loadFixture('surrender.json'));
-    expect(Object.keys(asObject(fixture['request'])).sort()).toStrictEqual([
-      'epoch',
-      'handle',
-      'method',
-      'view_id',
-    ]);
-    expect(fixture['response']).toStrictEqual({ success: true });
+  it.each([
+    ['send-accepted.json', ['handle', 'method', 'payload']],
+    ['surrender.json', ['handle', 'method']],
+    ['get-empty.json', ['method', 'view_id']],
+  ])('%s has only the fields of its request', (name, keys) => {
+    const { request } = asObject(loadFixture(name));
+    expect(Object.keys(asObject(request)).sort()).toStrictEqual(keys);
   });
 
-  it('the schema has only the fields of the minimal contract', () => {
+  it('a surrender replies true', () => {
+    expect(loadFixture('surrender.json')).toHaveProperty(
+      'response.success',
+      true,
+    );
+  });
+
+  it('the schema has only the fields of the contract', () => {
+    expect(schemaKeys('SlotSetV1')).toEqual(['slots', 'version', 'view_id']);
     expect(schemaKeys('SlotOfferV1')).toEqual([
       'direction',
       'max_width',
@@ -165,6 +171,7 @@ describe('custom elements wire v1 fixtures', () => {
       'offer',
     ]);
     // Optionality can drift apart from the property names.
+    expect(requiredKeys('SlotSetV1')).toEqual(schemaKeys('SlotSetV1'));
     expect(requiredKeys('SlotOfferV1')).toEqual(schemaKeys('SlotOfferV1'));
     expect(requiredKeys('SlotRecordV1')).toEqual(schemaKeys('SlotRecordV1'));
   });
@@ -180,15 +187,37 @@ describe('custom elements wire v1 fixtures', () => {
     expect(assets).toContainEqual({ type: 'unsupported' });
   });
 
-  it('subscribe-no-host answers epoch null, version 0, no slots', () => {
-    const fixture = asObject(loadFixture('subscribe-no-host.json'));
-    const success = asObject(asObject(fixture['response'])['success']);
-    expect(success['snapshot']).toStrictEqual({
+  it('get-empty answers an empty list with a version', () => {
+    expect(loadFixture('get-empty.json')).toHaveProperty('response.success', {
       view_id: 'v1',
-      epoch: null,
-      version: 0,
+      version: 1,
       slots: [],
     });
+  });
+
+  it('get-list and event-host-replaced follow event-first-offer', () => {
+    const { snapshot } = asObject(loadFixture('event-first-offer.json'));
+    expect(loadFixture('get-list.json')).toHaveProperty(
+      'response.success',
+      snapshot,
+    );
+    // Another host changes only the version and the handle; the token repeats.
+    const [slot] = slotsOf('event-first-offer.json');
+    expect(loadFixture('event-host-replaced.json')).toHaveProperty('snapshot', {
+      ...asObject(snapshot),
+      version: 4,
+      slots: [{ ...slot, handle: 'h2' }],
+    });
+  });
+
+  it('knows neither epoch nor subscriptions', () => {
+    const start = schemaSource.indexOf(
+      '### Custom elements: experimental wire v1 ###',
+    );
+    expect(schemaSource.slice(start)).not.toMatch(/epoch/);
+    expect(schemaSource).not.toMatch(
+      /subscription_id|subscribe_custom_elements/,
+    );
   });
 
   it('MANIFEST.sha256 lists every fixture with its hash', () => {
@@ -232,12 +261,15 @@ describe('createWireValidator', () => {
     expect(validator.validate(event).join('\n')).toMatch(/max_width/);
   });
 
-  it('rejects a no-host snapshot that carries slots', () => {
-    const event = JSON.parse(
-      JSON.stringify(loadFixture('event-first-offer.json')),
-    ) as Json;
-    asObject(event['snapshot'])['epoch'] = null;
-    expect(validator.validate(event).length).toBeGreaterThan(0);
+  it('a reply is the list itself and gets the checks of a list', () => {
+    const reply = asObject(loadFixture('get-list.json')); // parsed anew on every call
+    const slots = asObject(asObject(reply['response'])['success'])[
+      'slots'
+    ] as Json[];
+    slots.push({ ...(slots[0] as Json) });
+    expect(validator.validate(reply).join('\n')).toMatch(
+      /duplicate handle "h1"/,
+    );
   });
 
   it('validates a single definition by name', () => {
@@ -290,13 +322,8 @@ describe('validateSlotSet', () => {
 });
 
 describe('generated wire types', () => {
-  it('model nullable epoch, nullable offer and width, recursive bindings', () => {
-    const noHost: Def['SlotSetV1'] = {
-      view_id: 'v',
-      epoch: null,
-      version: 0,
-      slots: [],
-    };
+  it('model the slot set, nullable offer and width, recursive bindings', () => {
+    const empty: Def['SlotSetV1'] = { view_id: 'v', version: 1, slots: [] };
     const binding: Def['SlotJSON'] = { a: [1, null, { b: 'c' }], d: true };
     const asset: Def['SlotAssetV1'] = null;
     const offer: Def['SlotRecordV1']['offer'] = null;
@@ -305,11 +332,7 @@ describe('generated wire types', () => {
       max_width: null,
       direction: 'ltr',
     };
-    // @ts-expect-error epoch is an integer on the wire, not an opaque string
-    const badEpoch: Def['SlotSetV1']['epoch'] = 'A';
-    expect([noHost, binding, asset, offer, unlimited, badEpoch]).toHaveLength(
-      6,
-    );
+    expect([empty, binding, asset, offer, unlimited]).toHaveLength(5);
   });
 });
 
@@ -324,16 +347,5 @@ describe('SlotContextV1.strings semantics', () => {
     expect(stringsDescription).toMatch(/unresolved.*empty string/i);
     expect(stringsDescription).toMatch(/null.*not declared/i);
     expect(stringsDescription).toMatch(/reserved.*native does not send/i);
-  });
-
-  it('SlotSetV1 states that a forgotten view restarts at null and the first reply is the baseline', () => {
-    const start = schemaSource.indexOf('  SlotSetV1:');
-    const text = schemaSource.slice(
-      start,
-      schemaSource.indexOf('required: [view_id', start),
-    );
-    expect(text).not.toMatch(/never returns to null/);
-    expect(text).toMatch(/forgotten.*restarts at null/s);
-    expect(text).toMatch(/first reply.*baseline/s);
   });
 });

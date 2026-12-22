@@ -78,7 +78,9 @@ export function createWireValidator(yamlSource: string): WireValidator {
     return [
       ...check(`$requests/${requestKey}`, request, 'request'),
       ...check(`$requests/${responseKey}`, response, 'response'),
-      ...snapshotErrors(success, 'response/success'),
+      ...(isObject(success) && 'slots' in success
+        ? validateSlotSet(success, 'response/success')
+        : []),
     ];
   };
 
@@ -88,7 +90,9 @@ export function createWireValidator(yamlSource: string): WireValidator {
     if (!eventKey) return [`event: unknown event id ${String(id)}`];
     return [
       ...check(`$events/${eventKey}`, event, 'event'),
-      ...snapshotErrors(event, 'event'),
+      ...('snapshot' in event
+        ? validateSlotSet(event['snapshot'], 'event/snapshot')
+        : []),
     ];
   };
 
@@ -104,11 +108,6 @@ export function createWireValidator(yamlSource: string): WireValidator {
       return check(`$defs/${name}`, value, name);
     },
   };
-}
-
-function snapshotErrors(container: unknown, prefix: string): string[] {
-  if (!isObject(container) || !('snapshot' in container)) return [];
-  return validateSlotSet(container['snapshot'], `${prefix}/snapshot`);
 }
 
 function indexBy(
