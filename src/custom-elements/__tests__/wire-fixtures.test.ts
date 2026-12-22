@@ -63,9 +63,17 @@ function slotsOf(eventFixture: string): Json[] {
 const schemaSource = readFileSync(resolve(ROOT, 'cross_platform.yaml'), 'utf8');
 const validator = createWireValidator(schemaSource);
 
-function schemaKeys(name: string): string[] {
+function schemaDef(name: string): Json {
   const defs = asObject(asObject(yaml.load(schemaSource))['$defs']);
-  return Object.keys(asObject(asObject(defs[name])['properties'])).sort();
+  return asObject(defs[name]);
+}
+
+function schemaKeys(name: string): string[] {
+  return Object.keys(asObject(schemaDef(name)['properties'])).sort();
+}
+
+function requiredKeys(name: string): string[] {
+  return [...(schemaDef(name)['required'] as string[])].sort();
 }
 
 describe('custom elements wire v1 fixtures', () => {
@@ -111,11 +119,13 @@ describe('custom elements wire v1 fixtures', () => {
     expect(slots[0]).toHaveProperty('offer', null);
   });
 
-  it('an unlimited offer has max_width null', () => {
-    expect(slotsOf('event-offer-unlimited.json')[0]).toHaveProperty(
-      'offer.max_width',
-      null,
-    );
+  it('an unlimited offer has max_width null in either direction', () => {
+    expect(
+      slotsOf('event-offer-unlimited.json').map(slot => slot['offer']),
+    ).toStrictEqual([
+      { token: 2, max_width: null, direction: 'ltr' },
+      { token: 3, max_width: null, direction: 'rtl' },
+    ]);
   });
 
   it('send replies are booleans', () => {
@@ -154,6 +164,9 @@ describe('custom elements wire v1 fixtures', () => {
       'handle',
       'offer',
     ]);
+    // Optionality can drift apart from the property names.
+    expect(requiredKeys('SlotOfferV1')).toEqual(schemaKeys('SlotOfferV1'));
+    expect(requiredKeys('SlotRecordV1')).toEqual(schemaKeys('SlotRecordV1'));
   });
 
   it('event-nulls-and-unsupported carries a null string, a null asset and an unsupported asset', () => {
@@ -301,8 +314,7 @@ describe('generated wire types', () => {
 });
 
 describe('SlotContextV1.strings semantics', () => {
-  const yaml = readFileSync(resolve(ROOT, 'cross_platform.yaml'), 'utf8');
-  const block = yaml.slice(yaml.indexOf('  SlotContextV1:'));
+  const block = schemaSource.slice(schemaSource.indexOf('  SlotContextV1:'));
   const stringsDescription =
     /strings:\s*\n\s*type: object\s*\n\s*description: "([^"]*)"/.exec(
       block,
@@ -315,8 +327,11 @@ describe('SlotContextV1.strings semantics', () => {
   });
 
   it('SlotSetV1 states that a forgotten view restarts at null and the first reply is the baseline', () => {
-    const start = yaml.indexOf('  SlotSetV1:');
-    const text = yaml.slice(start, yaml.indexOf('required: [view_id', start));
+    const start = schemaSource.indexOf('  SlotSetV1:');
+    const text = schemaSource.slice(
+      start,
+      schemaSource.indexOf('required: [view_id', start),
+    );
     expect(text).not.toMatch(/never returns to null/);
     expect(text).toMatch(/forgotten.*restarts at null/s);
     expect(text).toMatch(/first reply.*baseline/s);
