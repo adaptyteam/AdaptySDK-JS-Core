@@ -151,9 +151,6 @@ describe('custom elements wire v1 (experimental)', () => {
       'SlotContextV1',
       'SlotOfferV1',
       'SlotAssetV1',
-      'SlotVisibilityV1',
-      'SlotSendResult',
-      'SlotFailure',
       'SlotJSON',
     ]) {
       entries.push(schema['$defs']?.[def]);

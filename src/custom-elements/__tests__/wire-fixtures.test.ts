@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import yaml from 'js-yaml';
 import type { Def } from '@/types/schema';
 import { createWireValidator, validateSlotSet } from '../validate';
 
@@ -14,19 +15,15 @@ const EXPECTED_FIXTURES = [
   'event-first-offer.json',
   'event-epoch-replaced.json',
   'event-offer-null.json',
-  'event-bootstrap-vs-unbounded.json',
+  'event-offer-unlimited.json',
   'event-nulls-and-unsupported.json',
   'event-additive-field.json',
   'event-duplicate-handle.invalid.json',
   'event-bad-handle-charset.invalid.json',
   'event-counter-overflow.invalid.json',
   'send-accepted.json',
-  'send-detached.json',
-  'send-disabled.json',
-  'send-timed-out.json',
-  'send-queue-full.json',
-  'surrender-applied.json',
-  'surrender-repeat.json',
+  'send-rejected.json',
+  'surrender.json',
   'unsubscribe.json',
 ];
 
@@ -63,9 +60,13 @@ function slotsOf(eventFixture: string): Json[] {
   return (snapshot['slots'] as unknown[]).map(asObject);
 }
 
-const validator = createWireValidator(
-  readFileSync(resolve(ROOT, 'cross_platform.yaml'), 'utf8'),
-);
+const schemaSource = readFileSync(resolve(ROOT, 'cross_platform.yaml'), 'utf8');
+const validator = createWireValidator(schemaSource);
+
+function schemaKeys(name: string): string[] {
+  const defs = asObject(asObject(yaml.load(schemaSource))['$defs']);
+  return Object.keys(asObject(asObject(defs[name])['properties'])).sort();
+}
 
 describe('custom elements wire v1 fixtures', () => {
   it('are exactly the named set', () => {
@@ -110,17 +111,49 @@ describe('custom elements wire v1 fixtures', () => {
     expect(slots[0]).toHaveProperty('offer', null);
   });
 
-  it('bootstrap and unbounded both have max_width: null with different kind', () => {
-    const offers = slotsOf('event-bootstrap-vs-unbounded.json').map(slot =>
-      asObject(slot['offer']),
+  it('an unlimited offer has max_width null', () => {
+    expect(slotsOf('event-offer-unlimited.json')[0]).toHaveProperty(
+      'offer.max_width',
+      null,
     );
-    expect(offers.map(offer => offer['kind']).sort()).toStrictEqual([
-      'bootstrap',
-      'unbounded',
+  });
+
+  it('send replies are booleans', () => {
+    expect(loadFixture('send-accepted.json')).toHaveProperty(
+      'response.success',
+      true,
+    );
+    expect(loadFixture('send-rejected.json')).toHaveProperty(
+      'response.success',
+      false,
+    );
+  });
+
+  it('a surrender carries only the slot key and replies true', () => {
+    const fixture = asObject(loadFixture('surrender.json'));
+    expect(Object.keys(asObject(fixture['request'])).sort()).toStrictEqual([
+      'epoch',
+      'handle',
+      'method',
+      'view_id',
     ]);
-    for (const offer of offers) {
-      expect(offer).toHaveProperty('max_width', null);
-    }
+    expect(fixture['response']).toStrictEqual({ success: true });
+  });
+
+  it('the schema has only the fields of the minimal contract', () => {
+    expect(schemaKeys('SlotOfferV1')).toEqual([
+      'direction',
+      'max_width',
+      'token',
+    ]);
+    expect(schemaKeys('SlotRecordV1')).toEqual([
+      'content_version',
+      'context',
+      'custom_id',
+      'custom_type',
+      'handle',
+      'offer',
+    ]);
   });
 
   it('event-nulls-and-unsupported carries a null string, a null asset and an unsupported asset', () => {
@@ -177,18 +210,13 @@ describe('createWireValidator', () => {
     ]);
   });
 
-  it('rejects max_width on an unbounded offer and a null max_width on a bounded one', () => {
-    const event = asObject(loadFixture('event-bootstrap-vs-unbounded.json'));
-    const withCap = JSON.parse(JSON.stringify(event)) as Json;
-    const slots = asObject(withCap['snapshot'])['slots'] as Json[];
-    asObject(slots[0]?.['offer'])['max_width'] = 240;
-    expect(validator.validate(withCap).join('\n')).toMatch(/max_width/);
-
-    const bounded = asObject(loadFixture('event-first-offer.json'));
-    const noCap = JSON.parse(JSON.stringify(bounded)) as Json;
-    const boundedSlots = asObject(noCap['snapshot'])['slots'] as Json[];
-    asObject(boundedSlots[0]?.['offer'])['max_width'] = null;
-    expect(validator.validate(noCap).join('\n')).toMatch(/max_width/);
+  it('rejects a negative max_width', () => {
+    const event = JSON.parse(
+      JSON.stringify(loadFixture('event-first-offer.json')),
+    ) as Json;
+    const slots = asObject(event['snapshot'])['slots'] as Json[];
+    asObject(slots[0]?.['offer'])['max_width'] = -1;
+    expect(validator.validate(event).join('\n')).toMatch(/max_width/);
   });
 
   it('rejects a no-host snapshot that carries slots', () => {
@@ -200,10 +228,16 @@ describe('createWireValidator', () => {
   });
 
   it('validates a single definition by name', () => {
-    expect(validator.validateDef('SlotSendResult', 'queue_full')).toStrictEqual(
-      [],
+    expect(
+      validator.validateDef('SlotOfferV1', {
+        token: 1,
+        max_width: null,
+        direction: 'rtl',
+      }),
+    ).toStrictEqual([]);
+    expect(validator.validateDef('SlotAssetV1', 'oops').length).toBeGreaterThan(
+      0,
     );
-    expect(validator.validateDef('SlotFailure', 'oops').length).toBe(1);
   });
 });
 
@@ -243,7 +277,7 @@ describe('validateSlotSet', () => {
 });
 
 describe('generated wire types', () => {
-  it('model nullable epoch, nullable offer and recursive bindings', () => {
+  it('model nullable epoch, nullable offer and width, recursive bindings', () => {
     const noHost: Def['SlotSetV1'] = {
       view_id: 'v',
       epoch: null,
@@ -253,19 +287,16 @@ describe('generated wire types', () => {
     const binding: Def['SlotJSON'] = { a: [1, null, { b: 'c' }], d: true };
     const asset: Def['SlotAssetV1'] = null;
     const offer: Def['SlotRecordV1']['offer'] = null;
-    const result: Def['SlotSendResult'] = 'timed_out';
-    const reason: Def['SlotFailure'] = 'renderer_failed';
+    const unlimited: Def['SlotOfferV1'] = {
+      token: 1,
+      max_width: null,
+      direction: 'ltr',
+    };
     // @ts-expect-error epoch is an integer on the wire, not an opaque string
     const badEpoch: Def['SlotSetV1']['epoch'] = 'A';
-    expect([
-      noHost,
-      binding,
-      asset,
-      offer,
-      result,
-      reason,
-      badEpoch,
-    ]).toHaveLength(7);
+    expect([noHost, binding, asset, offer, unlimited, badEpoch]).toHaveLength(
+      6,
+    );
   });
 });
 

@@ -6,9 +6,6 @@ export type SlotRecordV1 = Def['SlotRecordV1'];
 export type SlotContextV1 = Def['SlotContextV1'];
 export type SlotOfferV1 = Def['SlotOfferV1'];
 export type SlotAssetV1 = Def['SlotAssetV1'];
-export type SlotVisibilityV1 = Def['SlotVisibilityV1'];
-export type SlotSendResult = Def['SlotSendResult'];
-export type SlotFailure = Def['SlotFailure'];
 export type SlotJSON = Def['SlotJSON'];
 export type CustomElementsChangedEvent =
   Event['FlowViewEvent.CustomElementsChanged'];

@@ -140,16 +140,7 @@ export interface components {
     };
 
     'AdaptyUISendCustomElementMessage.Response': OneOf<
-      [
-        {
-          error: components['defs']['AdaptyError'];
-        },
-        {
-          success: {
-            status: components['defs']['SlotSendResult'];
-          };
-        },
-      ]
+      [{ error: components['defs']['AdaptyError'] }, { success: boolean }]
     >;
 
     'AdaptyUISurrenderCustomElement.Request': {
@@ -157,20 +148,10 @@ export interface components {
       view_id: string;
       epoch: number;
       handle: string;
-      reason: components['defs']['SlotFailure'];
     };
 
     'AdaptyUISurrenderCustomElement.Response': OneOf<
-      [
-        {
-          error: components['defs']['AdaptyError'];
-        },
-        {
-          success: {
-            applied: boolean;
-          };
-        },
-      ]
+      [{ error: components['defs']['AdaptyError'] }, { success: true }]
     >;
 
     'AdaptyUIPresentOnboardingView.Request': {
@@ -1431,7 +1412,6 @@ export interface components {
       content_version: number;
       context: components['defs']['SlotContextV1'];
       offer: components['defs']['SlotOfferV1'] | null;
-      visibility: components['defs']['SlotVisibilityV1'];
     };
 
     SlotContextV1: {
@@ -1450,11 +1430,7 @@ export interface components {
 
     SlotOfferV1: {
       token: number;
-      kind: 'bootstrap' | 'bounded' | 'unbounded';
       max_width: number | null;
-      proposed_height?: number | null;
-      width_source: 'parent' | 'content' | 'unknown';
-      height_policy: 'content_advisory';
       direction: 'ltr' | 'rtl';
     };
 
@@ -1466,25 +1442,6 @@ export interface components {
         null,
       ]
     >;
-
-    SlotVisibilityV1: {
-      visible: boolean;
-      interactive: boolean;
-    };
-
-    SlotSendResult:
-      | 'accepted'
-      | 'detached'
-      | 'disabled'
-      | 'unavailable'
-      | 'invalid'
-      | 'timed_out'
-      | 'queue_full';
-
-    SlotFailure:
-      | 'unsupported_content'
-      | 'renderer_failed'
-      | 'renderer_unavailable';
 
     SlotJSON:
       | null
