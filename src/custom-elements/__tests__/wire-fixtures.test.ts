@@ -76,6 +76,28 @@ function requiredKeys(name: string): string[] {
   return [...(schemaDef(name)['required'] as string[])].sort();
 }
 
+type Target = (list: Json) => Json;
+const listOf: Target = list => list;
+const recordOf: Target = list => asObject((list['slots'] as unknown[])[0]);
+const offerOf: Target = list => asObject(recordOf(list)['offer']);
+const contextOf: Target = list => asObject(recordOf(list)['context']);
+const OVERFLOW_TARGETS: [string, Target][] = [
+  ['list', listOf],
+  ['record', recordOf],
+  ['offer', offerOf],
+  ['context', contextOf],
+];
+
+// A valid list with the literal 1e400 in one field, parsed from raw JSON text.
+function overflowAt(target: Target, field: string): Json {
+  const event = asObject(loadFixture('event-first-offer.json'));
+  const list = asObject(event['snapshot']);
+  target(list)[field] = '@overflow';
+  return asObject(
+    JSON.parse(JSON.stringify(list).replace('"@overflow"', '1e400')),
+  );
+}
+
 describe('custom elements wire v1 fixtures', () => {
   it('are exactly the named set', () => {
     expect(fixtureNames()).toStrictEqual([...EXPECTED_FIXTURES].sort());
@@ -287,6 +309,21 @@ describe('createWireValidator', () => {
     ).toStrictEqual([]);
   });
 
+  // validateDef runs the schema alone, without validateSlotSet.
+  it.each<[string, Target]>([
+    ['version', listOf],
+    ['content_version', recordOf],
+    ['token', offerOf],
+    ['max_width', offerOf],
+    ['rating', value => asObject(contextOf(value)['bindings'])],
+  ])('the schema reports a non-finite %s', (field, target) => {
+    const errors = validator.validateDef(
+      'SlotSetV1',
+      overflowAt(target, field),
+    );
+    expect(errors.join('\n')).toMatch(new RegExp(`/${field} must be `));
+  });
+
   it('validates a single definition by name', () => {
     expect(
       validator.validateDef('SlotOfferV1', {
@@ -320,20 +357,15 @@ describe('validateSlotSet', () => {
     ]);
   });
 
-  it('reports a non-finite number with its path', () => {
-    const value = set();
-    const first = value.slots[0] as Def['SlotRecordV1'];
-    first.context.bindings['rating'] = Number.NaN;
-    if (first.offer) first.offer.max_width = Number.POSITIVE_INFINITY;
-    const errors = validateSlotSet(value);
-    expect(errors).toHaveLength(2);
-    expect(errors.join('\n')).toMatch(
-      /slots\/0\/context\/bindings\/rating must be a finite number/,
-    );
-    expect(errors.join('\n')).toMatch(
-      /slots\/0\/offer\/max_width must be a finite number/,
-    );
-  });
+  it.each(OVERFLOW_TARGETS)(
+    'an unknown field with an overflow number on the %s is ignored',
+    (_name, target) => {
+      const value = overflowAt(target, 'future_field');
+      expect(target(value)['future_field']).toBe(Infinity);
+      expect(validateSlotSet(value)).toStrictEqual([]);
+      expect(validator.validateDef('SlotSetV1', value)).toStrictEqual([]);
+    },
+  );
 });
 
 describe('generated wire types', () => {

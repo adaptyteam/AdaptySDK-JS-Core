@@ -1,13 +1,11 @@
 /**
- * Checks of a custom elements slot set that JSON Schema cannot express:
- * handles unique within the set, every number finite.
+ * The check of a custom elements slot set that JSON Schema cannot express:
+ * handles are unique within the set. Unknown fields are ignored.
  * Runtime-safe (no schema engine); returns one message per problem.
  * @internal
  */
 export function validateSlotSet(set: unknown, path = ''): string[] {
   const errors: string[] = [];
-  collectNonFinite(set, path, errors);
-
   const slots = isObject(set) ? set['slots'] : undefined;
   if (Array.isArray(slots)) {
     const seen = new Set<string>();
@@ -23,22 +21,6 @@ export function validateSlotSet(set: unknown, path = ''): string[] {
     });
   }
   return errors;
-}
-
-function collectNonFinite(value: unknown, path: string, errors: string[]) {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) {
-      errors.push(`${path || '/'} must be a finite number`);
-    }
-  } else if (Array.isArray(value)) {
-    value.forEach((item: unknown, index) =>
-      collectNonFinite(item, join(path, String(index)), errors),
-    );
-  } else if (isObject(value)) {
-    for (const [key, item] of Object.entries(value)) {
-      collectNonFinite(item, join(path, key), errors);
-    }
-  }
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
