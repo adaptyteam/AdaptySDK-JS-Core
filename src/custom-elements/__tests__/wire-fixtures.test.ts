@@ -309,6 +309,41 @@ describe('createWireValidator', () => {
     ).toStrictEqual([]);
   });
 
+  describe('extension fields of an event', () => {
+    const didAppear = {
+      id: 'flow_view_did_appear',
+      view: { id: 'v1', placement_id: 'p1', variation_id: 'x1' },
+    };
+
+    it('a snapshot field of another event is not a list', () => {
+      expect(validator.validate(didAppear)).toStrictEqual([]);
+      expect(
+        validator.validate({
+          ...didAppear,
+          snapshot: { slots: [{ handle: 'h1' }, { handle: 'h1' }] },
+        }),
+      ).toStrictEqual([]);
+    });
+
+    it('a request field does not make an event a call', () => {
+      const request = { method: 'adapty_ui_no_such_method' };
+      expect(validator.validate({ ...didAppear, request })).toStrictEqual([]);
+      // The event is still checked as an event
+      expect(
+        validator.validate({ id: didAppear.id, request }).join('\n'),
+      ).toMatch(/^event .*view/);
+    });
+
+    it('a list event with a request field gets the checks of a list', () => {
+      const event = asObject(
+        loadFixture('event-duplicate-handle.invalid.json'),
+      );
+      expect(validator.validate({ ...event, request: {} }).join('\n')).toMatch(
+        /duplicate handle "h1"/,
+      );
+    });
+  });
+
   // validateDef runs the schema alone, without validateSlotSet.
   it.each<[string, Target]>([
     ['version', listOf],

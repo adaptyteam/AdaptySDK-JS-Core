@@ -45,6 +45,8 @@ const EXTRA_KEYWORDS = [
 
 // The only request whose reply is a slot set.
 const LIST_REQUEST = 'AdaptyUIGetCustomElements.Request';
+// The only event that carries one.
+const LIST_EVENT = 'FlowViewEvent.CustomElementsChanged';
 
 export function createWireValidator(yamlSource: string): WireValidator {
   const document = yaml.load(yamlSource) as SchemaDocument;
@@ -87,13 +89,18 @@ export function createWireValidator(yamlSource: string): WireValidator {
     ];
   };
 
-  const validateEvent = (event: Record<string, unknown>): string[] => {
-    const id = event['id'];
-    const eventKey = typeof id === 'string' ? eventKeyById.get(id) : undefined;
-    if (!eventKey) return [`event: unknown event id ${String(id)}`];
+  const eventKeyOf = (message: Record<string, unknown>): string | undefined => {
+    const id = message['id'];
+    return typeof id === 'string' ? eventKeyById.get(id) : undefined;
+  };
+
+  const validateEvent = (
+    eventKey: string,
+    event: Record<string, unknown>,
+  ): string[] => {
     return [
       ...check(`$events/${eventKey}`, event, 'event'),
-      ...('snapshot' in event
+      ...(eventKey === LIST_EVENT
         ? validateSlotSet(event['snapshot'], 'event/snapshot')
         : []),
     ];
@@ -101,10 +108,17 @@ export function createWireValidator(yamlSource: string): WireValidator {
 
   return {
     validate(message) {
-      if (isObject(message) && 'request' in message) {
-        return validateCall(message['request'], message['response']);
+      if (isObject(message)) {
+        // A known event first: its unknown fields, `request` too, are extensions.
+        const eventKey = eventKeyOf(message);
+        if (eventKey) return validateEvent(eventKey, message);
+        if ('request' in message) {
+          return validateCall(message['request'], message['response']);
+        }
+        if ('id' in message) {
+          return [`event: unknown event id ${String(message['id'])}`];
+        }
       }
-      if (isObject(message) && 'id' in message) return validateEvent(message);
       return ['not a wire message: expected { request, response } or an event'];
     },
     validateDef(name, value) {
